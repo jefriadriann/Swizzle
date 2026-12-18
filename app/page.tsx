@@ -47,7 +47,7 @@ export default function Home(){
  const [error,setError]=useState('')
  const [ready,setReady]=useState(false)
  const [busy,setBusy]=useState(false)
- const [category,setCategory]=useState('All')
+ const [category,setCategory]=useState(categories[0])
  const [query,setQuery]=useState('')
  const [uploader,setUploader]=useState('')
  const [archive,setArchive]=useState(false)
@@ -201,27 +201,44 @@ export default function Home(){
  const src=(value:string)=>pictures[value]
  const tag=(x:Item)=><span className={'tag '+(late(x)?'red':x.status==='Complete'||x.status==='Ready to sell'?'green':x.status==='In progress'||x.status==='Testing'?'amber':'')}>{late(x)?'! Overdue':x.status==='Complete'?'✓ Complete':x.status||x.category}</span>
  const rows=(list:Item[],fallback:string)=><>{list.length?list.map(x=><button className="row" key={x.id} onClick={()=>open(x)}><span><strong>{x.title}</strong><small>{x.deadline?[dateLabel(x.deadline),x.pic].filter(Boolean).join(' · '):x.kind==='referensi'?dateLabel(x.created)+' · '+x.author:x.ingredients.length+' ingredients'}</small></span>{tag(x)}</button>):<p className="muted">{fallback}</p>}</>
- const add=(kind:string)=>open(blank(kind))
+ const upcoming=milestones.filter(x=>x.status!=='Complete'&&!late(x))
+ const nextMilestone=upcoming[0]
+ const launchPercent=milestones.length?Math.round(completed/milestones.length*100):0
+ const add=(kind:string)=>open(kind==='referensi'&&page==='referensi'?{...blank(kind),category}:blank(kind))
  return <div className="shell"><AmbientLight/><aside>
  <div className="brand" aria-label="Swizzle HQ"><span className="brand-star" aria-hidden="true">✳</span><span className="brand-name">swizzle</span><span className="brand-hq">HQ</span></div>
- <nav aria-label="Workspace">{Object.entries(pages).map(([k,label],i)=>{const Icon=icons[i];return <button key={k} className={page===k?'selected':''} aria-current={page===k?'page':undefined} onClick={()=>{setPage(k as Page);setCategory('All');setQuery('');setError('');setBubble('')}}><Icon size={19} strokeWidth={1.65}/>{label}</button>})}</nav>
+ <nav aria-label="Workspace">{Object.entries(pages).map(([k,label],i)=>{const Icon=icons[i];return <button key={k} className={page===k?'selected':''} aria-current={page===k?'page':undefined} onClick={()=>{setPage(k as Page);setQuery('');setError('');setBubble('')}}><Icon size={19} strokeWidth={1.65}/>{label}</button>})}</nav>
  </aside>
  <main><header><div><h1>{pages[page]}</h1></div><div className="header-actions">{member&&<button title="Sign out" aria-label="Sign out" onClick={async()=>{await db?.auth.signOut();window.location.reload()}}><LogOut size={17}/></button>}{page!=='dashboard'&&page!=='financial'&&ready&&member&&<button className="primary" onClick={()=>add(page)}><Plus size={16}/> {({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[page]}</button>}</div></header>
  {bubble&&<div role="status" className="notice">{bubble}<button onClick={()=>setBubble('')}>×</button></div>}
  {!edit&&error&&<div role="alert" className="error">{error}</div>}
  {!ready?<p>Loading workspace…</p>:!db?<section className="panel login"><h2>Workspace setup required</h2><p>Connect Supabase to enable shared access for Jefri and Dhika.</p></section>:!member?<form className="panel login" onSubmit={login}><h2>Sign in</h2><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary" disabled={busy}>Sign in</button></form>:<>
  {page==='dashboard'&&<>
- <section className="hero"><div className="hero-copy"><div className="eyebrow">MILESTONES COMPLETE</div><h2>{completed} <span>/ {milestones.length}</span></h2><progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/><p>{working.length} in progress · {overdue.length} overdue</p></div><button onClick={()=>setPage('roadmap')}>View roadmap <ArrowUpRight size={16}/></button></section>
+ <section className="dashboard-hero" aria-label="Launch overview">
+  <Image className="dashboard-hero-photo" src={strawbanCover} alt="" fill sizes="(max-width: 760px) 100vw, 80vw"/>
+  <div className="dashboard-hero-content">
+   <h2>Launch overview</h2>
+   <div className="dashboard-reading"><strong>{launchPercent}%</strong><span>{completed} of {milestones.length}<br/>milestones complete</span></div>
+   <progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/>
+   <button className="dashboard-roadmap" onClick={()=>setPage('roadmap')}>View roadmap <ArrowUpRight size={16}/></button>
+  </div>
+ </section>
+ <div className="dashboard-stats">
+  <section className="dashboard-stat dashboard-next"><Route size={20} aria-hidden="true"/><div><span>Next milestone</span>{nextMilestone?<button onClick={()=>open(nextMilestone)}>{nextMilestone.title}<ArrowUpRight size={14}/></button>:<strong>No upcoming milestones</strong>}{nextMilestone&&<small>{dateLabel(nextMilestone.deadline)}</small>}</div></section>
+  <section className="dashboard-stat"><BadgeCheck size={20} aria-hidden="true"/><div><span>In progress</span><strong>{working.length}</strong></div></section>
+  <section className="dashboard-stat"><FlaskConical size={20} aria-hidden="true"/><div><span>Recipes in testing</span><strong>{testing.length}</strong></div></section>
+ </div>
+
  <div className="actions">{[['referensi','Add reference'],['resep','Add recipe'],['roadmap','Add milestone']].map(([kind,label])=><button key={kind} onClick={()=>add(kind)}><Plus size={15}/> {label}</button>)}</div>
  <div className="dashboard-grid">
- <section className="panel"><h2>Upcoming milestones</h2>{rows(milestones.filter(x=>x.status!=='Complete'&&!late(x)).slice(0,4),'No upcoming milestones.')}</section>
+ <section className="panel"><h2>Upcoming milestones</h2>{rows(upcoming.slice(0,4),'No upcoming milestones.')}</section>
  <section className="panel"><h2>Recipes in testing</h2>{rows(testing,'No recipes in testing.')}</section>
  <section className="panel"><h2>Overdue milestones</h2>{rows(overdue,'No overdue milestones.')}</section>
  <section className="panel"><h2>Recent references</h2>{rows(latest.slice(0,4),'No references yet.')}</section>
  </div></>}
- {page==='referensi'&&<><div className="tabs">{['All',...categories].map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="filters"><input placeholder="Search references" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Contributor" value={uploader} onChange={e=>setUploader(e.target.value)}><option value="">All contributors</option>{[...new Set(items.filter(x=>x.kind==='referensi').map(x=>x.author))].map(p=><option key={p}>{p}</option>)}</select><label className="inline"><input type="checkbox" checked={archive} onChange={e=>setArchive(e.target.checked)}/> Archive</label></div></>}
+ {page==='referensi'&&<><div className="tabs">{categories.map(c=><button key={c} className={category===c?'selected':''} aria-pressed={category===c} onClick={()=>{setCategory(c);setUploader('');setQuery('')}}>{c}</button>)}</div><div className="filters"><input placeholder="Search references" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Contributor" value={uploader} onChange={e=>setUploader(e.target.value)}><option value="">All contributors</option>{[...new Set(items.filter(x=>x.kind==='referensi'&&x.category===category).map(x=>x.author))].map(p=><option key={p}>{p}</option>)}</select><label className="inline"><input type="checkbox" checked={archive} onChange={e=>setArchive(e.target.checked)}/> Archive</label></div></>}
  {(page==='resep'||page==='referensi')&&(()=>{
- const visible=items.filter(x=>x.kind===page&&(page!=='referensi'||(x.archived===archive&&(category==='All'||category===x.category)&&(!uploader||x.author===uploader)&&[x.title,x.note].join(' ').toLowerCase().includes(query.toLowerCase()))))
+ const visible=items.filter(x=>x.kind===page&&(page!=='referensi'||(x.archived===archive&&category===x.category&&(!uploader||x.author===uploader)&&[x.title,x.note].join(' ').toLowerCase().includes(query.toLowerCase()))))
  if(page==='referensi')visible.sort((a,b)=>b.created.localeCompare(a.created))
  return visible.length?<div className="cards">{visible.map((x,i)=>{
   const platform=page==='referensi'&&x.category!=='Design'?socialPlatform(x.url):null
