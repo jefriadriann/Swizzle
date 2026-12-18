@@ -53,3 +53,23 @@ input,select,textarea{background:#1a1715;border-color:#453a33;color:var(--cream)
 @media(max-width:760px){aside{padding:12px 14px;gap:6px}.brand{padding:0;gap:8px}.monogram{height:38px;width:38px}.monogram svg{width:23px;height:23px}.wordmark{font-size:27px}.wordmark small{font-size:7px;margin-top:5px}nav button{font-size:12px;padding:7px;gap:6px}nav svg{width:15px}main{padding:23px 14px}header{flex-direction:row;align-items:center;flex-wrap:wrap}.hero{min-height:190px;padding:20px}.timeline{gap:40px;padding-bottom:0}.route-arrow{top:calc(100% + 5px);left:18px;transform:rotate(90deg)}}
 @media(max-width:440px){.decisions{grid-template-columns:1fr}}
 .actions button{display:inline-flex;align-items:center;gap:7px}
+
+.brand{gap:9px;min-height:68px;padding:8px 0 13px}
+.brand .brand-star{font:400 39px/1 system-ui;color:#df9272;text-shadow:0 0 20px #e4916b55;margin:0}
+.brand-name{font:700 37px/.95 Georgia,serif;letter-spacing:-.075em;color:#f4e7d8}
+.brand-hq{align-self:center;margin:8px 0 0 2px;color:#b8bd8e;font-size:10px;font-weight:850;letter-spacing:.12em}
+.shell{isolation:isolate;background:radial-gradient(ellipse at 82% 2%,#38272155,transparent 55%)}
+.ambient-light{display:none;position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease;background:radial-gradient(360px circle at var(--light-x,50%) var(--light-y,50%),#efa77f24, #e08e6210 42%, transparent 76%);mix-blend-mode:screen}
+.ambient-light[data-active]{opacity:1}
+.hero{background:radial-gradient(ellipse at 84% 10%,#8d56403d,transparent 62%),linear-gradient(115deg,#35241f,#4a3127 58%,#2c211e);box-shadow:inset 0 1px #f9c1a32a,0 14px 40px #100c0a45}
+.hero::before,.hero::after{border-color:#e1ab8560;box-shadow:0 0 28px #eba67c30,inset 0 0 22px #eba67c24,0 0 0 18px #d39c7812,0 0 0 41px #d39c780c}
+.panel,.card{background:linear-gradient(153deg,#2a2420 0%,#211e1b 50%,#1d1a18 100%);box-shadow:inset 0 1px #f6d8bc09,0 9px 24px #0a08071f}
+nav button.selected{box-shadow:inset 2px 0 #dc9674,inset 0 1px #ecba9a15}
+@media (min-width:761px){aside{height:100dvh}main{margin-block:0}}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .ambient-light{display:block}
+ .panel,.card,.actions button,.timeline button{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+ .panel:hover,.card:hover,.timeline button:hover,.actions button:hover{border-color:#805a46;box-shadow:inset 0 1px #f3c0a230,0 10px 28px #0a080744}
+ .card:hover,.actions button:hover,.timeline button:hover{transform:translateY(-2px)}
+}
+@media(max-width:760px){.brand{min-height:0;padding:0 0 3px;gap:7px}.brand .brand-star{font-size:30px}.brand-name{font-size:30px}.brand-hq{font-size:9px}}

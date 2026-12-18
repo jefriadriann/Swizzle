@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState,type FormEvent} from 'react'
 import {LayoutDashboard, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, ArrowRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
+import {AmbientLight} from './ambient-light'
 import {createClient} from '@supabase/supabase-js'
 import {blank,categories,dateLabel,late,normalize,statuses,today,type Item} from './data'
 
@@ -131,8 +132,8 @@ export default function Home(){
  const tag=(x:Item)=><span className={'tag '+(late(x)?'red':x.status==='Complete'||x.status==='Ready to sell'?'green':x.status==='In progress'||x.status==='Testing'?'amber':'')}>{late(x)?'! Overdue':x.status==='Complete'?'✓ Complete':x.status||x.category}</span>
  const rows=(list:Item[],fallback:string)=><>{list.length?list.map(x=><button className="row" key={x.id} onClick={()=>open(x)}><span><strong>{x.title}</strong><small>{x.deadline?dateLabel(x.deadline)+' · '+x.pic:x.kind==='referensi'?dateLabel(x.created)+' · '+x.author:x.ingredients.length+' ingredients'}</small></span>{tag(x)}</button>):<p className="muted">{fallback}</p>}</>
  const add=(kind:string)=>open(blank(kind))
- return <div className="shell"><aside>
- <div className="brand"><div className="monogram"><Wine size={34} strokeWidth={1.4}/></div><div className="wordmark">swizzle<span>.</span><small>BEVERAGE STUDIO</small></div></div>
+ return <div className="shell"><AmbientLight/><aside>
+ <div className="brand" aria-label="Swizzle HQ"><span className="brand-star" aria-hidden="true">✳</span><span className="brand-name">swizzle</span><span className="brand-hq">HQ</span></div>
  <nav aria-label="Workspace">{Object.entries(pages).map(([k,label],i)=>{const Icon=icons[i];return <button key={k} className={page===k?'selected':''} aria-current={page===k?'page':undefined} onClick={()=>{setPage(k as Page);setCategory('All');setQuery('');setError('');setBubble('')}}><Icon size={19} strokeWidth={1.65}/>{label}</button>})}</nav>
  </aside>
  <main><header><div><h1>{pages[page]}</h1></div><div className="header-actions">{member&&<button title="Sign out" aria-label="Sign out" onClick={async()=>{await db?.auth.signOut();window.location.reload()}}><LogOut size={17}/></button>}{page!=='dashboard'&&ready&&member&&<button className="primary" onClick={()=>add(page)}><Plus size={16}/> {({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[page]}</button>}</div></header>
