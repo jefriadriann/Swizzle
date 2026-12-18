@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState,type FormEvent} from 'react'
-import {LayoutDashboard, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, ArrowRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
+import {LayoutDashboard, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, ArrowRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
 import {AmbientLight} from './ambient-light'
 import {createClient} from '@supabase/supabase-js'
 import {blank,categories,dateLabel,late,normalize,statuses,today,type Item} from './data'
@@ -18,6 +18,19 @@ const colors=['#442723','#3e3222','#313526','#3e2d39','#382c25','#2e3a32']
 const bytes=5*1024*1024
 const imageTypes=['image/jpeg','image/png','image/webp','image/gif','image/avif']
 const safeUrl=(value:string)=>{try{return ['http:','https:'].includes(new URL(value).protocol)}catch{return false}}
+
+function socialPlatform(value:string){
+ if(!safeUrl(value))return null
+ const host=new URL(value).hostname.replace(/\.$/,'')
+ if(host==='tiktok.com'||host.endsWith('.tiktok.com'))return 'TikTok'
+ if(host==='instagram.com'||host.endsWith('.instagram.com'))return 'Instagram'
+ return null
+}
+
+function SocialLogo({platform}:{platform:'TikTok'|'Instagram'}){
+ if(platform==='Instagram')return <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
+ return <svg viewBox="0 0 24 24" width="44" height="44" fill="currentColor" aria-hidden="true"><path d="M16 2c.3 2.4 1.7 4 4 4.4V10a8.3 8.3 0 0 1-4-1.4v6.7a6.7 6.7 0 1 1-6.7-6.7h1.3v3.7a3 3 0 1 0 1.7 2.7V2z"/></svg>
+}
 
 export default function Home(){
  const [member,setMember]=useState('')
@@ -83,8 +96,9 @@ export default function Home(){
   event.preventDefault()
   if(!edit||busy)return
   setError('')
-  const title=edit.title.trim()
   const address=edit.url.trim()
+  const platform=edit.kind==='referensi'?socialPlatform(address):null
+  const title=edit.title.trim()||(platform?platform+' reference':'')
   if(!title){setError('Enter a title.');return}
   if(edit.kind==='ide'&&!edit.decision.trim()){setError('Enter the final choice.');return}
   if(address&&!safeUrl(address)){setError('Enter a valid HTTP or HTTPS URL.');return}
@@ -153,7 +167,23 @@ export default function Home(){
  {(page==='resep'||page==='referensi')&&(()=>{
  const visible=items.filter(x=>x.kind===page&&(page!=='referensi'||(x.archived===archive&&(category==='All'||category===x.category)&&(!uploader||x.author===uploader)&&[x.title,x.tags,x.note].join(' ').toLowerCase().includes(query.toLowerCase()))))
  if(page==='referensi')visible.sort((a,b)=>b.created.localeCompare(a.created))
- return visible.length?<div className="cards">{visible.map((x,i)=><button className="card" key={x.id} onClick={()=>open(x)}><div className="cover" style={{background:colors[i%colors.length]}}>{x.photos[0]&&src(x.photos[0])?<div className="picture" style={{backgroundImage:'url('+src(x.photos[0])+')'}}/>:page==='referensi'?<Images size={38} strokeWidth={1.2}/>:<Wine size={44} strokeWidth={1.2}/>}</div><div className="card-copy">{tag(x)}<h2>{x.title}</h2><p>{page==='resep'?x.ingredients.map(y=>y.name).join(' · '):x.author+' · '+dateLabel(x.created)}</p><small>View details ↗</small></div></button>)}</div>:<section className="panel empty">No {page==='resep'?'recipes':'references'} yet.</section>
+ return visible.length?<div className="cards">{visible.map((x,i)=>{
+  const platform=page==='referensi'?socialPlatform(x.url):null
+  const address=page==='referensi'&&safeUrl(x.url)?x.url.trim():null
+  const cover=<div className={'cover '+(platform?'social-cover '+platform.toLowerCase():'')} style={platform?undefined:{background:colors[i%colors.length]}}>
+   {platform?<><SocialLogo platform={platform}/><span>{platform}</span></>:x.photos[0]&&src(x.photos[0])?<div className="picture" style={{backgroundImage:'url('+src(x.photos[0])+')'}}/>:page==='referensi'?<Images size={38} strokeWidth={1.2}/>:<Wine size={44} strokeWidth={1.2}/>}
+  </div>
+  if(page==='referensi')return <article className="card reference-card" key={x.id}>
+   {address?<a className="reference-cover" href={address} target="_blank" rel="noopener noreferrer" aria-label={'Open '+x.title}>{cover}</a>:<button type="button" className="reference-cover" aria-label={'View '+x.title} onClick={()=>open(x)}>{cover}</button>}
+   <div className="card-copy">
+    <div className="reference-tools">{tag(x)}<button type="button" className="reference-edit" onClick={()=>open(x)} aria-label={'Edit '+x.title}><Pencil size={13}/> Edit</button></div>
+    <h2>{address?<a href={address} target="_blank" rel="noopener noreferrer">{x.title} <ArrowUpRight size={15}/></a>:x.title}</h2>
+    <p>{x.author} · {dateLabel(x.created)}</p>
+   </div>
+  </article>
+  return <button className="card" key={x.id} onClick={()=>open(x)}>{cover}<div className="card-copy">{tag(x)}<h2>{x.title}</h2><p>{x.ingredients.map(y=>y.name).join(' · ')}</p><small>View details ↗</small></div></button>
+ })}</div>:<section className="panel empty">No {page==='resep'?'recipes':'references'} yet.</section>
+
  })()}
  {page==='ide'&&<div className="decisions">{decisionCategories.map((category,index)=>{
  const Icon=decisionIcons[index]
@@ -167,17 +197,18 @@ export default function Home(){
  {edit&&<div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="Item details"><div className="modal-title"><h2>{edit.title||({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[edit.kind]}</h2><button disabled={busy} onClick={()=>{setEdit(null);setError('')}} aria-label="Close">×</button></div>
  <form onSubmit={persist}>
  {error&&<div role="alert" className="error">{error}</div>}
- <label>{edit.kind==='resep'?'Recipe name':'Title'}<input required value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
+ {edit.kind==='referensi'&&<label>Link<input type="url" placeholder="Paste a TikTok or Instagram link" value={edit.url} onChange={e=>{patch({url:e.target.value});setDuplicate(false)}}/></label>}
+ <label>{edit.kind==='resep'?'Recipe name':socialPlatform(edit.url)&&edit.kind==='referensi'?'Title (optional)':'Title'}<input required={edit.kind!=='referensi'||!socialPlatform(edit.url)} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
  {edit.kind!=='ide'&&statuses[edit.kind]&&<label>Status<select value={edit.status} onChange={e=>patch({status:e.target.value})}>{statuses[edit.kind].map(s=><option key={s}>{s}</option>)}</select></label>}
  {['referensi','ide'].includes(edit.kind)&&<label>Category<select value={edit.category} onChange={e=>patch({category:e.target.value})}>{(edit.kind==='referensi'?categories:decisionCategories).map(c=><option key={c}>{c}</option>)}</select></label>}
  {edit.kind==='roadmap'&&<label>Owner<select required={edit.kind==='roadmap'} value={edit.pic} onChange={e=>patch({pic:e.target.value})}><option value="">Select owner</option>{people.map(p=><option key={p}>{p}</option>)}</select></label>}
  {edit.kind==='roadmap'&&<label>Deadline<input required type="date" value={edit.deadline} onChange={e=>patch({deadline:e.target.value})}/></label>}
  <label>{edit.kind==='roadmap'?'Description':'Notes'}<textarea value={edit.note} onChange={e=>patch({note:e.target.value})}/></label>
  {edit.kind==='referensi'&&<>
- <label>Link<input type="url" placeholder="https://" value={edit.url} onChange={e=>{patch({url:e.target.value});setDuplicate(false)}}/></label>
+
  {safeUrl(edit.url)&&<a href={edit.url} target="_blank" rel="noreferrer">Open link ↗</a>}
  <label>Tag<input placeholder="Packaging, suppliers, flavours…" value={edit.tags} onChange={e=>patch({tags:e.target.value})}/></label>
- <label>Photos · Up to 5 MB each<input type="file" multiple accept={imageTypes.join(',')} onChange={e=>{const chosen=Array.from(e.target.files||[]);if(chosen.some(f=>!imageTypes.includes(f.type)||f.size>bytes)){setError('Choose JPEG, PNG, WebP, GIF or AVIF images up to 5 MB each.');setFiles([]);e.target.value='';return}setError('');setFiles(chosen)}}/></label>
+ <label>Photos (optional) · Up to 5 MB each<input type="file" multiple accept={imageTypes.join(',')} onChange={e=>{const chosen=Array.from(e.target.files||[]);if(chosen.some(f=>!imageTypes.includes(f.type)||f.size>bytes)){setError('Choose JPEG, PNG, WebP, GIF or AVIF images up to 5 MB each.');setFiles([]);e.target.value='';return}setError('');setFiles(chosen)}}/></label>
  <div className="photos">{edit.photos.map((p,i)=><div key={p+i}><button type="button" onClick={()=>setPhoto(src(p))} disabled={!src(p)} aria-label={'Enlarge photo '+(i+1)} style={{backgroundImage:src(p)?'url('+src(p)+')':undefined}}/><button type="button" onClick={()=>patch({photos:edit.photos.filter((_,n)=>n!==i)})}>Remove photo</button></div>)}</div>
  <label className="inline"><input type="checkbox" checked={edit.archived} onChange={e=>patch({archived:e.target.checked})}/> Archive reference</label>
  {edit.author&&<small>Added by {edit.author} · {dateLabel(edit.created)}</small>}
