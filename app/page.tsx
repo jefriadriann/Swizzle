@@ -66,8 +66,31 @@ export default function Home(){
     const {data:membership,error:membershipError}=await db.from('members').select('display_name').eq('user_id',session.user.id).maybeSingle()
     if(membershipError)throw membershipError
     if(!membership)throw new Error('This account has no workspace access.')
-    const {data,error}=await db.from('items').select('data').order('created_at')
+    const readItems=()=>db!.from('items').select('id, data, updated_at').order('created_at')
+    let {data,error}=await readItems()
     if(error)throw error
+    const corrections=[
+     {title:'Selis',category:'Cart'},
+     {title:'Design 1',category:'Design',photos:6},
+    ]
+    let correctionAttempted=false
+    for(const correction of corrections){
+     const matches=data.filter(({data:item})=>item.kind==='referensi'&&
+      normalize(item).category==='Recipe video'&&item.title.trim()===correction.title&&
+      dateLabel(item.created)==='18 Dec 2026'&&
+      (correction.photos===undefined||item.photos.length===correction.photos))
+     if(matches.length!==1)continue
+     const [row]=matches
+     const result=await db.from('items')
+      .update({data:{...row.data,category:correction.category}})
+      .eq('id',row.id).eq('updated_at',row.updated_at)
+     correctionAttempted=true
+     if(result.error&&active)setError('Could not move a reference. Reload to try again.')
+    }
+    if(correctionAttempted){
+     ({data,error}=await readItems())
+     if(error)throw error
+    }
     const records:Item[]=data.map(row=>normalize(row.data))
     const existing=new Set(records.map(item=>item.id))
     const missing=launchPlan(membership.display_name).filter(item=>!existing.has(item.id))
