@@ -99,3 +99,5 @@ nav button.selected{box-shadow:inset 2px 0 #dc9674,inset 0 1px #ecba9a15}
 .track-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
 .track-card p{line-height:1.5}
 @media(max-width:440px){.track-stop{gap:10px}.track-month{padding-left:50px}.track-card{padding:12px}}
+.cover.recipe-cover{position:relative;height:auto;aspect-ratio:3/2;overflow:hidden}
+.recipe-cover img{object-fit:cover}

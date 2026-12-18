@@ -1,4 +1,6 @@
 'use client'
+import Image from 'next/image'
+import strawbanCover from '../public/recipes/strawban.webp'
 import {useEffect,useState,type FormEvent} from 'react'
 import {LayoutDashboard, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
 import {launchPlan} from './launch-plan'
@@ -213,8 +215,9 @@ export default function Home(){
  return visible.length?<div className="cards">{visible.map((x,i)=>{
   const platform=page==='referensi'&&x.category!=='Design'?socialPlatform(x.url):null
   const address=page==='referensi'&&x.category!=='Design'&&safeUrl(x.url)?x.url.trim():null
-  const cover=<div className={'cover '+(platform?'social-cover '+platform.toLowerCase():'')} style={platform?undefined:{background:colors[i%colors.length]}}>
-   {platform?<><SocialLogo platform={platform}/><span>{platform}</span></>:x.photos[0]&&src(x.photos[0])?<div className="picture" style={{backgroundImage:'url('+src(x.photos[0])+')'}}/>:page==='referensi'?<Images size={38} strokeWidth={1.2}/>:<Wine size={44} strokeWidth={1.2}/>}
+  const illustrated=x.id==='swizzle-example-strawban-v1'
+  const cover=<div className={'cover '+(illustrated?'recipe-cover ':'')+(platform?'social-cover '+platform.toLowerCase():'')} style={platform?undefined:{background:colors[i%colors.length]}}>
+   {platform?<><SocialLogo platform={platform}/><span>{platform}</span></>:x.photos[0]&&src(x.photos[0])?<div className="picture" style={{backgroundImage:'url('+src(x.photos[0])+')'}}/>:page==='referensi'?<Images size={38} strokeWidth={1.2}/>:illustrated?<Image src={strawbanCover} alt="Strawberry banana smoothie with fresh fruit" fill sizes="(max-width: 760px) 50vw, 33vw"/>:<Wine size={44} strokeWidth={1.2}/>}
   </div>
   if(page==='referensi')return <article className="card reference-card" key={x.id}>
    {address?<a className="reference-cover" href={address} target="_blank" rel="noopener noreferrer" aria-label={'Open '+x.title}>{cover}</a>:<button type="button" className="reference-cover" aria-label={'View '+x.title} onClick={()=>open(x)}>{cover}</button>}
