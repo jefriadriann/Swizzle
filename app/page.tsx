@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState,type FormEvent} from 'react'
-import {LayoutDashboard, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, ArrowRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
+import {LayoutDashboard, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
+import {launchPlan} from './launch-plan'
 import {AmbientLight} from './ambient-light'
 import {createClient} from '@supabase/supabase-js'
 import {blank,categories,dateLabel,late,normalize,statuses,today,type Item} from './data'
@@ -67,7 +68,23 @@ export default function Home(){
     if(!membership)throw new Error('This account has no workspace access.')
     const {data,error}=await db.from('items').select('data').order('created_at')
     if(error)throw error
-    if(active){setMember(membership.display_name);setItems(data.map(row=>normalize(row.data)))}
+    const records:Item[]=data.map(row=>normalize(row.data))
+    const existing=new Set(records.map(item=>item.id))
+    const missing=launchPlan(membership.display_name).filter(item=>!existing.has(item.id))
+    if(missing.length){
+     const saved=await db.from('items').upsert(missing.map(item=>({id:item.id,data:item})),{onConflict:'id',ignoreDuplicates:true})
+     if(saved.error){
+      if(active){setItems(records);setError('Could not add the launch plan. Reload to try again.')}
+     }else{
+      const refreshed=await db.from('items').select('data').order('created_at')
+      if(refreshed.error)throw refreshed.error
+      if(active)setItems(refreshed.data.map(row=>normalize(row.data)))
+     }
+    }
+    if(active){
+     setMember(membership.display_name)
+     if(!missing.length)setItems(records)
+    }
    }catch(e){if(active)setError(e instanceof Error?e.message:'Could not load the workspace. Reload and try again.')}
    finally{if(active)setReady(true)}
   }
@@ -101,6 +118,7 @@ export default function Home(){
   const platform=edit.kind==='referensi'?socialPlatform(address):null
   const title=edit.title.trim()||(platform?platform+' reference':'')
   if(photoOnly&&!edit.photos.length&&!files.length){setError('Add at least one design photo.');return}
+  if(edit.kind==='roadmap'&&edit.startDate&&edit.startDate>edit.deadline){setError('The start date must be on or before the deadline.');return}
   if(!title){setError('Enter a title.');return}
   if(edit.kind==='ide'&&!edit.decision.trim()){setError('Enter the final choice.');return}
   if(address&&!safeUrl(address)){setError('Enter a valid HTTP or HTTPS URL.');return}
@@ -146,7 +164,7 @@ export default function Home(){
  const latest=items.filter(x=>x.kind==='referensi'&&!x.archived).sort((a,b)=>b.created.localeCompare(a.created))
  const src=(value:string)=>pictures[value]
  const tag=(x:Item)=><span className={'tag '+(late(x)?'red':x.status==='Complete'||x.status==='Ready to sell'?'green':x.status==='In progress'||x.status==='Testing'?'amber':'')}>{late(x)?'! Overdue':x.status==='Complete'?'✓ Complete':x.status||x.category}</span>
- const rows=(list:Item[],fallback:string)=><>{list.length?list.map(x=><button className="row" key={x.id} onClick={()=>open(x)}><span><strong>{x.title}</strong><small>{x.deadline?dateLabel(x.deadline)+' · '+x.pic:x.kind==='referensi'?dateLabel(x.created)+' · '+x.author:x.ingredients.length+' ingredients'}</small></span>{tag(x)}</button>):<p className="muted">{fallback}</p>}</>
+ const rows=(list:Item[],fallback:string)=><>{list.length?list.map(x=><button className="row" key={x.id} onClick={()=>open(x)}><span><strong>{x.title}</strong><small>{x.deadline?[dateLabel(x.deadline),x.pic].filter(Boolean).join(' · '):x.kind==='referensi'?dateLabel(x.created)+' · '+x.author:x.ingredients.length+' ingredients'}</small></span>{tag(x)}</button>):<p className="muted">{fallback}</p>}</>
  const add=(kind:string)=>open(blank(kind))
  return <div className="shell"><AmbientLight/><aside>
  <div className="brand" aria-label="Swizzle HQ"><span className="brand-star" aria-hidden="true">✳</span><span className="brand-name">swizzle</span><span className="brand-hq">HQ</span></div>
@@ -193,7 +211,24 @@ export default function Home(){
  return <section className="panel decision" key={category}><div className="decision-heading"><span><Icon size={22}/></span><h2>{category}</h2><button aria-label={'Add '+category.toLowerCase()+' decision'} onClick={()=>open({...blank('ide'),category})}><Plus size={17}/></button></div>
  {choices.length?choices.map(choice=><button className="row" key={choice.id} onClick={()=>open(choice)}><span><strong>{choice.decision||choice.title}</strong>{choice.decision&&<small>{choice.title}</small>}</span><ArrowUpRight size={16}/></button>):<p>No decision yet.</p>}</section>
  })}</div>}
- {page==='roadmap'&&<section className="panel"><h2>{completed}/{milestones.length} complete</h2><p>{working.length} in progress · {overdue.length} overdue</p><progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/>{milestones.length?<div className="timeline">{milestones.map(x=><button key={x.id} onClick={()=>open(x)}>{tag(x)}<strong>{x.title}</strong><small>{dateLabel(x.deadline)} · {x.pic}</small><span className="route-arrow" aria-hidden="true"><ArrowRight size={30}/></span></button>)}</div>:<p>Add your first milestone to start the roadmap.</p>}</section>}
+ {page==='roadmap'&&<section className="panel roadmap-panel">
+  <div className="roadmap-progress"><h2>{completed} of {milestones.length} complete</h2><p>{working.length} in progress · {overdue.length} overdue</p><progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/></div>
+  {milestones.length?<ol className="launch-track">{milestones.map((x,index)=>{
+   const month=x.deadline.slice(0,7)
+   const firstOfMonth=index===0||month!==milestones[index-1].deadline.slice(0,7)
+   return <li key={x.id}>
+    {firstOfMonth&&<h3 className="track-month">{new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(x.deadline))}</h3>}
+    <div className="track-stop">
+     <span className="track-marker" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>
+     <button className="track-card" onClick={()=>open(x)}>
+      <span className="track-meta"><span>{x.startDate&&x.startDate!==x.deadline?dateLabel(x.startDate)+' – ':''}{dateLabel(x.deadline)}</span>{tag(x)}</span>
+      <strong>{x.title}</strong>{x.note&&<p>{x.note}</p>}{x.pic&&<small>{x.pic}</small>}
+     </button>
+    </div>
+   </li>
+  })}</ol>:<p>Add your first milestone to start the roadmap.</p>}
+ </section>}
+
  </>}
  </main>
  {edit&&<div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="Item details"><div className="modal-title"><h2>{edit.title||({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[edit.kind]}</h2><button disabled={busy} onClick={()=>{setEdit(null);setError('')}} aria-label="Close">×</button></div>
@@ -203,7 +238,8 @@ export default function Home(){
  <label>{edit.kind==='resep'?'Recipe name':edit.kind==='referensi'&&edit.category!=='Design'&&socialPlatform(edit.url)?'Title (optional)':'Title'}<input required={edit.kind!=='referensi'||edit.category==='Design'||!socialPlatform(edit.url)} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
  {edit.kind!=='ide'&&statuses[edit.kind]&&<label>Status<select value={edit.status} onChange={e=>patch({status:e.target.value})}>{statuses[edit.kind].map(s=><option key={s}>{s}</option>)}</select></label>}
  {['referensi','ide'].includes(edit.kind)&&<label>Category<select value={edit.category} onChange={e=>patch({category:e.target.value})}>{(edit.kind==='referensi'?categories:decisionCategories).map(c=><option key={c}>{c}</option>)}</select></label>}
- {edit.kind==='roadmap'&&<label>Owner<select required={edit.kind==='roadmap'} value={edit.pic} onChange={e=>patch({pic:e.target.value})}><option value="">Select owner</option>{people.map(p=><option key={p}>{p}</option>)}</select></label>}
+ {edit.kind==='roadmap'&&<label>Owner<select value={edit.pic} onChange={e=>patch({pic:e.target.value})}><option value="">Unassigned</option>{people.map(p=><option key={p}>{p}</option>)}</select></label>}
+ {edit.kind==='roadmap'&&<label>Start date (optional)<input type="date" value={edit.startDate||''} onChange={e=>patch({startDate:e.target.value})}/></label>}
  {edit.kind==='roadmap'&&<label>Deadline<input required type="date" value={edit.deadline} onChange={e=>patch({deadline:e.target.value})}/></label>}
  <label>{edit.kind==='roadmap'?'Description':'Notes'}<textarea value={edit.note} onChange={e=>patch({note:e.target.value})}/></label>
  {edit.kind==='referensi'&&<>

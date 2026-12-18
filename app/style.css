@@ -84,3 +84,18 @@ nav button.selected{box-shadow:inset 2px 0 #dc9674,inset 0 1px #ecba9a15}
 .reference-edit{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;font-size:11px;color:var(--muted)}
 .reference-card h2 a{display:inline-flex;align-items:center;gap:6px}
 .reference-card h2 a:hover{color:var(--copper)}
+.roadmap-panel{padding:clamp(16px,4vw,34px)}
+.roadmap-progress{display:grid;gap:6px;margin-bottom:25px}
+.roadmap-progress h2{margin-bottom:0}
+.launch-track{list-style:none;max-width:850px;padding:0 0 0 0;margin:0}
+.launch-track li{position:relative;padding:0 0 24px}
+.launch-track li:not(:last-child)::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:2px;background:linear-gradient(#b97b5a,#78543f)}
+.launch-track li:not(:last-child)::after{content:"";position:absolute;left:15px;bottom:8px;width:10px;height:10px;border-right:2px solid var(--copper);border-bottom:2px solid var(--copper);transform:rotate(45deg)}
+.track-month{position:relative;margin:0 0 15px;padding:5px 0 5px 55px;background:var(--surface);color:var(--copper);font-size:13px;letter-spacing:.09em;text-transform:uppercase}
+.track-stop{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:15px;align-items:start}
+.track-marker{display:grid;place-items:center;width:40px;height:40px;border:1px solid #935e46;border-radius:50%;background:#33241d;color:#f3b896;font-weight:800;font-size:12px}
+.track-card{width:100%;text-align:left;display:grid;gap:6px;padding:15px 17px;background:#2a221e}
+.track-card strong{font-size:17px}
+.track-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.track-card p{line-height:1.5}
+@media(max-width:440px){.track-stop{gap:10px}.track-month{padding-left:50px}.track-card{padding:12px}}
