@@ -96,13 +96,15 @@ export default function Home(){
   event.preventDefault()
   if(!edit||busy)return
   setError('')
-  const address=edit.url.trim()
+  const photoOnly=edit.kind==='referensi'&&edit.category==='Design'
+  const address=photoOnly?'':edit.url.trim()
   const platform=edit.kind==='referensi'?socialPlatform(address):null
   const title=edit.title.trim()||(platform?platform+' reference':'')
+  if(photoOnly&&!edit.photos.length&&!files.length){setError('Add at least one design photo.');return}
   if(!title){setError('Enter a title.');return}
   if(edit.kind==='ide'&&!edit.decision.trim()){setError('Enter the final choice.');return}
   if(address&&!safeUrl(address)){setError('Enter a valid HTTP or HTTPS URL.');return}
-  if(address&&!duplicate&&items.some(item=>item.id!==edit.id&&item.url===address)){
+  if(address&&!duplicate&&items.some(item=>item.id!==edit.id&&item.category!=='Design'&&item.url===address)){
    setDuplicate(true);setError('This URL already exists. Select Save again to keep a separate entry.');return
   }
   if(trial&&(!result.trim()||!testDate)){setError('Enter the test date and results.');return}
@@ -165,11 +167,11 @@ export default function Home(){
  </div></>}
  {page==='referensi'&&<><div className="tabs">{['All',...categories].map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="filters"><input placeholder="Search references" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Contributor" value={uploader} onChange={e=>setUploader(e.target.value)}><option value="">All contributors</option>{[...new Set(items.filter(x=>x.kind==='referensi').map(x=>x.author))].map(p=><option key={p}>{p}</option>)}</select><label className="inline"><input type="checkbox" checked={archive} onChange={e=>setArchive(e.target.checked)}/> Archive</label></div></>}
  {(page==='resep'||page==='referensi')&&(()=>{
- const visible=items.filter(x=>x.kind===page&&(page!=='referensi'||(x.archived===archive&&(category==='All'||category===x.category)&&(!uploader||x.author===uploader)&&[x.title,x.tags,x.note].join(' ').toLowerCase().includes(query.toLowerCase()))))
+ const visible=items.filter(x=>x.kind===page&&(page!=='referensi'||(x.archived===archive&&(category==='All'||category===x.category)&&(!uploader||x.author===uploader)&&[x.title,x.note].join(' ').toLowerCase().includes(query.toLowerCase()))))
  if(page==='referensi')visible.sort((a,b)=>b.created.localeCompare(a.created))
  return visible.length?<div className="cards">{visible.map((x,i)=>{
-  const platform=page==='referensi'?socialPlatform(x.url):null
-  const address=page==='referensi'&&safeUrl(x.url)?x.url.trim():null
+  const platform=page==='referensi'&&x.category!=='Design'?socialPlatform(x.url):null
+  const address=page==='referensi'&&x.category!=='Design'&&safeUrl(x.url)?x.url.trim():null
   const cover=<div className={'cover '+(platform?'social-cover '+platform.toLowerCase():'')} style={platform?undefined:{background:colors[i%colors.length]}}>
    {platform?<><SocialLogo platform={platform}/><span>{platform}</span></>:x.photos[0]&&src(x.photos[0])?<div className="picture" style={{backgroundImage:'url('+src(x.photos[0])+')'}}/>:page==='referensi'?<Images size={38} strokeWidth={1.2}/>:<Wine size={44} strokeWidth={1.2}/>}
   </div>
@@ -197,8 +199,8 @@ export default function Home(){
  {edit&&<div className="overlay"><section className="modal" role="dialog" aria-modal="true" aria-label="Item details"><div className="modal-title"><h2>{edit.title||({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[edit.kind]}</h2><button disabled={busy} onClick={()=>{setEdit(null);setError('')}} aria-label="Close">×</button></div>
  <form onSubmit={persist}>
  {error&&<div role="alert" className="error">{error}</div>}
- {edit.kind==='referensi'&&<label>Link<input type="url" placeholder="Paste a TikTok or Instagram link" value={edit.url} onChange={e=>{patch({url:e.target.value});setDuplicate(false)}}/></label>}
- <label>{edit.kind==='resep'?'Recipe name':socialPlatform(edit.url)&&edit.kind==='referensi'?'Title (optional)':'Title'}<input required={edit.kind!=='referensi'||!socialPlatform(edit.url)} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
+ {edit.kind==='referensi'&&edit.category!=='Design'&&<label>Link<input type="url" placeholder="Paste a TikTok or Instagram link" value={edit.url} onChange={e=>{patch({url:e.target.value});setDuplicate(false)}}/></label>}
+ <label>{edit.kind==='resep'?'Recipe name':edit.kind==='referensi'&&edit.category!=='Design'&&socialPlatform(edit.url)?'Title (optional)':'Title'}<input required={edit.kind!=='referensi'||edit.category==='Design'||!socialPlatform(edit.url)} value={edit.title} onChange={e=>patch({title:e.target.value})}/></label>
  {edit.kind!=='ide'&&statuses[edit.kind]&&<label>Status<select value={edit.status} onChange={e=>patch({status:e.target.value})}>{statuses[edit.kind].map(s=><option key={s}>{s}</option>)}</select></label>}
  {['referensi','ide'].includes(edit.kind)&&<label>Category<select value={edit.category} onChange={e=>patch({category:e.target.value})}>{(edit.kind==='referensi'?categories:decisionCategories).map(c=><option key={c}>{c}</option>)}</select></label>}
  {edit.kind==='roadmap'&&<label>Owner<select required={edit.kind==='roadmap'} value={edit.pic} onChange={e=>patch({pic:e.target.value})}><option value="">Select owner</option>{people.map(p=><option key={p}>{p}</option>)}</select></label>}
@@ -206,9 +208,8 @@ export default function Home(){
  <label>{edit.kind==='roadmap'?'Description':'Notes'}<textarea value={edit.note} onChange={e=>patch({note:e.target.value})}/></label>
  {edit.kind==='referensi'&&<>
 
- {safeUrl(edit.url)&&<a href={edit.url} target="_blank" rel="noreferrer">Open link ↗</a>}
- <label>Tag<input placeholder="Packaging, suppliers, flavours…" value={edit.tags} onChange={e=>patch({tags:e.target.value})}/></label>
- <label>Photos (optional) · Up to 5 MB each<input type="file" multiple accept={imageTypes.join(',')} onChange={e=>{const chosen=Array.from(e.target.files||[]);if(chosen.some(f=>!imageTypes.includes(f.type)||f.size>bytes)){setError('Choose JPEG, PNG, WebP, GIF or AVIF images up to 5 MB each.');setFiles([]);e.target.value='';return}setError('');setFiles(chosen)}}/></label>
+ {edit.category!=='Design'&&safeUrl(edit.url)&&<a href={edit.url} target="_blank" rel="noreferrer">Open link ↗</a>}
+ <label>{edit.category==='Design'?'Photos':'Photos (optional)'} · Up to 5 MB each<input type="file" multiple accept={imageTypes.join(',')} onChange={e=>{const chosen=Array.from(e.target.files||[]);if(chosen.some(f=>!imageTypes.includes(f.type)||f.size>bytes)){setError('Choose JPEG, PNG, WebP, GIF or AVIF images up to 5 MB each.');setFiles([]);e.target.value='';return}setError('');setFiles(chosen)}}/></label>
  <div className="photos">{edit.photos.map((p,i)=><div key={p+i}><button type="button" onClick={()=>setPhoto(src(p))} disabled={!src(p)} aria-label={'Enlarge photo '+(i+1)} style={{backgroundImage:src(p)?'url('+src(p)+')':undefined}}/><button type="button" onClick={()=>patch({photos:edit.photos.filter((_,n)=>n!==i)})}>Remove photo</button></div>)}</div>
  <label className="inline"><input type="checkbox" checked={edit.archived} onChange={e=>patch({archived:e.target.checked})}/> Archive reference</label>
  {edit.author&&<small>Added by {edit.author} · {dateLabel(edit.created)}</small>}
