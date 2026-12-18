@@ -2,8 +2,9 @@
 import Image from 'next/image'
 import strawbanCover from '../public/recipes/strawban.webp'
 import {useEffect,useState,type FormEvent} from 'react'
-import {LayoutDashboard, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
+import {LayoutDashboard, ChartNoAxesCombined, Pencil, Images, FlaskConical, Route, BadgeCheck, ArrowUpRight, Plus, Wine, ShoppingCart, Palette, Utensils, LogOut} from 'lucide-react'
 import {launchPlan} from './launch-plan'
+import {MilestoneControls} from './milestone-controls'
 import {AmbientLight} from './ambient-light'
 import {createClient} from '@supabase/supabase-js'
 import {blank,categories,dateLabel,late,normalize,statuses,today,type Item} from './data'
@@ -11,9 +12,9 @@ import {blank,categories,dateLabel,late,normalize,statuses,today,type Item} from
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL
 const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 const db=url&&key?createClient(url,key):null
-const pages={dashboard:'Dashboard',referensi:'References',resep:'Recipe Lab',roadmap:'Roadmap',ide:'Final Decision'}
+const pages={dashboard:'Dashboard',referensi:'References',resep:'Recipe Lab',roadmap:'Roadmap',ide:'Final Decision',financial:'Financial Modeling'}
 type Page=keyof typeof pages
-const icons=[LayoutDashboard,Images,FlaskConical,Route,BadgeCheck]
+const icons=[LayoutDashboard,Images,FlaskConical,Route,BadgeCheck,ChartNoAxesCombined]
 const decisionIcons=[Utensils,FlaskConical,ShoppingCart,Palette]
 const decisionCategories=['Menu','Recipe','Cart','Design']
 const people=['Jefri','Dhika']
@@ -133,6 +134,16 @@ export default function Home(){
  function open(item:Item){
   setEdit(structuredClone(item));setFiles([]);setError('');setDuplicate(false);setTrial(false);setResult('');setNext('');setTestDate(today())
  }
+ async function updateMilestone(item:Item,changes:Pick<Partial<Item>,'status'|'outcome'>){
+  if(!db||!member)throw new Error('Sign in to update milestones.')
+  const updated={...item,...changes,updated:new Date().toISOString()}
+  let update=db.from('items').update({data:updated}).eq('id',item.id)
+  update=item.updated===undefined?update.is('data->>updated',null):update.eq('data->>updated',item.updated)
+  const {data,error}=await update.select('id').maybeSingle()
+  if(error)throw new Error('Could not save. Try again.')
+  if(!data)throw new Error('This milestone changed. Reload and try again.')
+  setItems(items=>items.map(entry=>entry.id===item.id?updated:entry))
+ }
  function patch(changes:Partial<Item>){setEdit(previous=>previous?{...previous,...changes}:null)}
  async function persist(event:FormEvent){
   event.preventDefault()
@@ -195,7 +206,7 @@ export default function Home(){
  <div className="brand" aria-label="Swizzle HQ"><span className="brand-star" aria-hidden="true">✳</span><span className="brand-name">swizzle</span><span className="brand-hq">HQ</span></div>
  <nav aria-label="Workspace">{Object.entries(pages).map(([k,label],i)=>{const Icon=icons[i];return <button key={k} className={page===k?'selected':''} aria-current={page===k?'page':undefined} onClick={()=>{setPage(k as Page);setCategory('All');setQuery('');setError('');setBubble('')}}><Icon size={19} strokeWidth={1.65}/>{label}</button>})}</nav>
  </aside>
- <main><header><div><h1>{pages[page]}</h1></div><div className="header-actions">{member&&<button title="Sign out" aria-label="Sign out" onClick={async()=>{await db?.auth.signOut();window.location.reload()}}><LogOut size={17}/></button>}{page!=='dashboard'&&ready&&member&&<button className="primary" onClick={()=>add(page)}><Plus size={16}/> {({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[page]}</button>}</div></header>
+ <main><header><div><h1>{pages[page]}</h1></div><div className="header-actions">{member&&<button title="Sign out" aria-label="Sign out" onClick={async()=>{await db?.auth.signOut();window.location.reload()}}><LogOut size={17}/></button>}{page!=='dashboard'&&page!=='financial'&&ready&&member&&<button className="primary" onClick={()=>add(page)}><Plus size={16}/> {({referensi:'Add reference',resep:'Add recipe',roadmap:'Add milestone',ide:'Add decision'})[page]}</button>}</div></header>
  {bubble&&<div role="status" className="notice">{bubble}<button onClick={()=>setBubble('')}>×</button></div>}
  {!edit&&error&&<div role="alert" className="error">{error}</div>}
  {!ready?<p>Loading workspace…</p>:!db?<section className="panel login"><h2>Workspace setup required</h2><p>Connect Supabase to enable shared access for Jefri and Dhika.</p></section>:!member?<form className="panel login" onSubmit={login}><h2>Sign in</h2><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary" disabled={busy}>Sign in</button></form>:<>
@@ -237,19 +248,20 @@ export default function Home(){
  return <section className="panel decision" key={category}><div className="decision-heading"><span><Icon size={22}/></span><h2>{category}</h2><button aria-label={'Add '+category.toLowerCase()+' decision'} onClick={()=>open({...blank('ide'),category})}><Plus size={17}/></button></div>
  {choices.length?choices.map(choice=><button className="row" key={choice.id} onClick={()=>open(choice)}><span><strong>{choice.decision||choice.title}</strong>{choice.decision&&<small>{choice.title}</small>}</span><ArrowUpRight size={16}/></button>):<p>No decision yet.</p>}</section>
  })}</div>}
+ {page==='financial'&&<section className="panel financial-preview"><div className="financial-icon"><ChartNoAxesCombined size={38} strokeWidth={1.5}/></div><h2>Coming Soon</h2><p>Recipe costs, pricing, and break-even planning.</p></section>}
  {page==='roadmap'&&<section className="panel roadmap-panel">
-  <div className="roadmap-progress"><h2>{completed} of {milestones.length} complete</h2><p>{working.length} in progress · {overdue.length} overdue</p><progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/></div>
+  <div className="roadmap-progress"><div><h2>{completed} of {milestones.length} complete</h2><progress aria-label="Milestones completed" value={completed} max={milestones.length||1}/></div><dl><div><dt>In progress</dt><dd>{working.length}</dd></div><div><dt>Overdue</dt><dd>{overdue.length}</dd></div></dl></div>
   {milestones.length?<ol className="launch-track">{milestones.map((x,index)=>{
    const month=x.deadline.slice(0,7)
    const firstOfMonth=index===0||month!==milestones[index-1].deadline.slice(0,7)
    return <li key={x.id}>
     {firstOfMonth&&<h3 className="track-month">{new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(x.deadline))}</h3>}
-    <div className="track-stop">
+    <div className="track-stop" data-complete={x.status==='Complete'}>
      <span className="track-marker" aria-hidden="true">{String(index+1).padStart(2,'0')}</span>
-     <button className="track-card" onClick={()=>open(x)}>
+     <article className="track-card"><button className="track-details" onClick={()=>open(x)} aria-label={'Edit milestone '+x.title}>
       <span className="track-meta"><span>{x.startDate&&x.startDate!==x.deadline?dateLabel(x.startDate)+' – ':''}{dateLabel(x.deadline)}</span>{tag(x)}</span>
       <strong>{x.title}</strong>{x.note&&<p>{x.note}</p>}{x.pic&&<small>{x.pic}</small>}
-     </button>
+     </button><MilestoneControls item={x} save={changes=>updateMilestone(x,changes)}/></article>
     </div>
    </li>
   })}</ol>:<p>Add your first milestone to start the roadmap.</p>}

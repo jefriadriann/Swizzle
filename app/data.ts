@@ -1,6 +1,6 @@
 export type Ingredient = {name:string; amount:number; unit:string; note:string}
 export type Trial = {date:string; author:string; ingredients:Ingredient[]; result:string; next:string}
-export type Item = {id:string; kind:string; title:string; category:string; note:string; url:string; tags:string; photos:string[]; author:string; created:string; updated:string; status:string; pic:string; deadline:string; startDate?:string; servings:number; steps:string; ingredients:Ingredient[]; trials:Trial[]; links:string[]; decision:string; archived:boolean}
+export type Item = {id:string; kind:string; title:string; category:string; note:string; url:string; tags:string; photos:string[]; author:string; created:string; updated:string; status:string; pic:string; deadline:string; startDate?:string; outcome?:string; servings:number; steps:string; ingredients:Ingredient[]; trials:Trial[]; links:string[]; decision:string; archived:boolean}
 export const categories = ['Recipe video','Cart','Design','Layout']
 export const statuses:Record<string,string[]> = {resep:['Draft','Testing','Ready to sell'],roadmap:['Not started','In progress','Complete'],ide:['Draft','In review','Final','Archived']}
 export const blank = (kind:string):Item => ({id:crypto.randomUUID(),kind,title:'',category:kind==='referensi'?categories[0]:'Menu',note:'',url:'',tags:'',photos:[],author:'',created:new Date().toISOString(),updated:'',status:statuses[kind]?.[0]??'',pic:'',deadline:'',servings:1,steps:'',ingredients:[],trials:[],links:[],decision:'',archived:false})
