@@ -1,6 +1,7 @@
+import '@fontsource-variable/manrope'
 import './style.css'
 import type { ReactNode } from 'react'
-export const metadata = {title:'Swizzle HQ', description:'Ruang kerja peluncuran Swizzle'}
+export const metadata = {title:'Swizzle HQ', description:'Swizzle beverage studio workspace'}
 export default function Layout({children}:{children:ReactNode}) {
- return <html lang="id"><body>{children}</body></html>
+ return <html lang="en"><body>{children}</body></html>
 }

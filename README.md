@@ -1,25 +1,30 @@
 # Swizzle HQ
 
-Ruang kerja persiapan peluncuran Swizzle untuk Jefri dan Dhika.
+Private workspace for the Swizzle beverage studio. Both members use their own account and work with the same references, recipes, milestones and final decisions.
 
-## Jalankan
+## Activate the shared workspace
 
-Gunakan Node.js 22+. Jalankan `npm ci` dan `npm run dev`. Buka port 3000. Tanpa konfigurasi Supabase, aplikasi membuka demo dengan enam resep dan empat milestone contoh. Demo tersimpan di browser dan terpisah dari workspace bersama. Untuk server produksi, jalankan `npm run build` lalu `npm start`.
+1. Create or open a Supabase project. Link it with `supabase link --project-ref PROJECT_REF`, then apply the migration with `supabase db push`. Alternatively, run the migration SQL in the Supabase SQL Editor.
+2. In **Authentication → Users**, create an email/password account for each member. Disable public sign-ups in production. Run the SQL below as an administrator with the two user IDs from Supabase.
 
-## Workspace bersama
+   ```sql
+   insert into public.members (user_id, display_name)
+   values ('JEFRI_USER_UUID', 'Jefri'), ('DHIKA_USER_UUID', 'Dhika')
+   on conflict (user_id) do update set display_name = excluded.display_name;
+   ```
 
-1. Untuk Supabase lokal, jalankan `supabase start` dan `supabase db reset` pada database pengembangan baru. Untuk hosted, hubungkan proyek menggunakan `supabase link --project-ref PROJECT_REF` lalu jalankan `supabase db push`.
-2. Undang dua akun melalui Supabase Auth dan atur kata sandinya. Nonaktifkan pendaftaran publik di produksi. Tambahkan UUID akun ke `public.members` melalui SQL Editor sebagai admin, menggunakan nama Jefri dan Dhika sebagai `display_name`.
-3. Salin `.env.example` ke `.env.local` dan isi URL proyek dan anon/publishable key. Jangan gunakan service-role key di frontend. Jalankan ulang dev server atau build ulang untuk produksi.
-4. Masuk sebagai tiap akun dan buat satu referensi bersama. Periksa kedua akun dapat melihatnya setelah memuat ulang. Uji akun ketiga tanpa membership untuk memastikan tabel dan bucket privat menolak akses.
+3. In **Vercel → Project Settings → Environment Variables**, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for Production and any intended preview environment. Use the Supabase anon or publishable key.
+4. Redeploy the latest commit after setting the variables. Jefri and Dhika can sign in on the same URL. Create an entry with one account and reload with the other account to verify shared access.
 
-Seed demo dijalankan sekali per browser. Workspace bersama dimulai kosong.
+The workspace starts empty. Previous demo entries are browser-local and are not imported into the shared workspace.
 
-## Pemeriksaan
+## Local development
 
-Jalankan `npm run lint`, `npm run typecheck`, dan `npm run build`. Setelah instalasi baru, jalankan build terlebih dahulu untuk membuat deklarasi tipe Next.js.
+Use Node.js 22+ and run `npm ci`. Copy `.env.example` to `.env.local` and fill in the two Supabase settings. For a new local database, run `supabase start` and `supabase db reset` before creating the two memberships. Start Next.js with `npm run dev`.
+
+Run `npm run lint`, `npm run build`, and `npm run typecheck`. The first build generates the required Next.js type declarations.
 
 ## Backlog
 
-- Kalkulator HPP per porsi
-- Perbandingan penawaran vendor gerobak
+- Cost per serving
+- Cart supplier quote comparison
