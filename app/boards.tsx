@@ -10,6 +10,8 @@ import {
 import { cover, Face, short, Timeline, Feed } from './shared'
 import { money } from './studio'
 import {
+  Trash2,
+  Undo2,
   Bookmark,
   MessageCircle,
   Pencil,
@@ -22,12 +24,40 @@ import {
 type Props = {
   kind: string
   items: Item[]
+  trash: Item[]
   open: (x: Item) => void
   pictures: Record<string, string>
   member: string
   update: (x: Item, changes: Partial<Item>) => Promise<void>
 }
-export function Boards({ kind, items, open, pictures, member, update }: Props) {
+export function Boards({
+  kind,
+  trash,
+  items,
+  open,
+  pictures,
+  member,
+  update,
+}: Props) {
+  const [pending, setPending] = useState('')
+  async function moveTask(task: Item, restore = false) {
+    if (pending) return
+    if (
+      !restore &&
+      !window.confirm(
+        'Delete “' +
+          task.title +
+          '” for everyone? You can restore it from Trash.',
+      )
+    )
+      return
+    setPending(task.id)
+    try {
+      await update(task, { deletedAt: restore ? '' : new Date().toISOString() })
+    } finally {
+      setPending('')
+    }
+  }
   const [id, pick] = useState(''),
     [filter, set] = useState('All'),
     [query, search] = useState(''),
@@ -96,8 +126,36 @@ export function Boards({ kind, items, open, pictures, member, update }: Props) {
                   {v}
                 </button>
               ))}
+              <button
+                aria-pressed={view === 'Trash'}
+                onClick={() => mode('Trash')}
+              >
+                <Trash2 size={16} /> Trash ({trash.length})
+              </button>
             </div>
-            {view === 'Kanban' ? (
+            {view === 'Trash' ? (
+              <section className="panel taskTrash">
+                <h2>Deleted tasks</h2>
+                {!trash.length && <p>Trash is empty.</p>}
+                {trash.map((task) => (
+                  <div key={task.id} className="row">
+                    <span>
+                      <b>{task.title}</b>
+                      <small>
+                        {task.history?.at(-1)?.actor} ·{' '}
+                        {dateLabel(task.deletedAt!)}
+                      </small>
+                    </span>
+                    <button
+                      disabled={!!pending}
+                      onClick={() => moveTask(task, true)}
+                    >
+                      <Undo2 size={16} /> Restore
+                    </button>
+                  </div>
+                ))}
+              </section>
+            ) : view === 'Kanban' ? (
               <div className="lanes">
                 {statuses.roadmap.map((s, i) => {
                   const group = items.filter((t) => t.status === s)
@@ -117,23 +175,33 @@ export function Boards({ kind, items, open, pictures, member, update }: Props) {
                         {group.length}
                       </b>
                       {group.map((t) => (
-                        <button
-                          key={t.id}
-                          className="panel"
-                          aria-pressed={x?.id === t.id}
-                          draggable
-                          onDragStart={(e) =>
-                            e.dataTransfer.setData('text/plain', t.id)
-                          }
-                          onClick={() => choose(t)}
-                        >
-                          <strong>{t.title}</strong>
-                          <p>{t.note}</p>
-                          <span className="tag">{s}</span>
-                          <small>
-                            {short(t.deadline)} <Face name={t.pic} />
-                          </small>
-                        </button>
+                        <div className="taskEntry" key={t.id}>
+                          <button
+                            className="panel"
+                            aria-pressed={x?.id === t.id}
+                            draggable
+                            onDragStart={(e) =>
+                              e.dataTransfer.setData('text/plain', t.id)
+                            }
+                            onClick={() => choose(t)}
+                          >
+                            <strong>{t.title}</strong>
+                            <p>{t.note}</p>
+                            <span className="tag">{s}</span>
+                            <small>
+                              {short(t.deadline)} <Face name={t.pic} />
+                            </small>
+                          </button>
+                          <button
+                            className="removeTask"
+                            title="Delete task"
+                            aria-label={'Delete task ' + t.title}
+                            disabled={!!pending}
+                            onClick={() => moveTask(t)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
                       ))}
                       <button
                         onClick={() => open({ ...blank(kind), status: s })}
@@ -311,7 +379,7 @@ export function Boards({ kind, items, open, pictures, member, update }: Props) {
           </>
         )}
       </div>
-      {x && (
+      {view !== 'Trash' && x && (
         <div className="detail stack" key={x.id}>
           {!board && !recipe && (
             <div
@@ -329,6 +397,15 @@ export function Boards({ kind, items, open, pictures, member, update }: Props) {
             </div>
           )}
           <div>
+            {board && (
+              <button
+                className="editBtn deleteDetail"
+                disabled={!!pending}
+                onClick={() => moveTask(x)}
+              >
+                <Trash2 size={16} /> Delete task
+              </button>
+            )}
             <button className="editBtn" onClick={() => open(x)}>
               <Pencil /> Edit
             </button>

@@ -1844,3 +1844,45 @@ header p {
   padding: 16px;
   white-space: pre-wrap;
 }
+.taskEntry {
+  position: relative;
+}
+.taskEntry strong {
+  padding-right: 26px;
+  width: 100%;
+}
+.lanes .removeTask {
+  position: absolute;
+  right: 4px;
+  top: calc(0.8vw + 4px);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #7c3939;
+}
+.lanes .removeTask:hover,
+.boards .deleteDetail:hover {
+  background: #ffe3e3 !important;
+}
+.boards .deleteDetail {
+  color: #a02c2c;
+  margin-left: 5px;
+}
+.taskTrash {
+  margin-top: 16px;
+}
+.taskTrash small {
+  display: block;
+  font-weight: 400;
+}
+.taskTrash button,
+.kanban .subtabs button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}

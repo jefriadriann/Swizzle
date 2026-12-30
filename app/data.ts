@@ -13,6 +13,7 @@ export type Trial = {
   next: string
 }
 export type Item = {
+  deletedAt?: string
   history?: { actor: string; action: string; at: string }[]
   comments?: { actor: string; text: string; at: string }[]
   checks?: { text: string; done: boolean }[]

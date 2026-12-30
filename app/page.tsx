@@ -292,11 +292,15 @@ export default function Home() {
     const updated = record(
       { ...item, ...changes },
       member,
-      changes.comments
-        ? 'commented on'
-        : changes.status === 'Complete'
-          ? 'completed'
-          : 'updated',
+      changes.deletedAt !== undefined
+        ? changes.deletedAt
+          ? 'deleted'
+          : 'restored'
+        : changes.comments
+          ? 'commented on'
+          : changes.status === 'Complete'
+            ? 'completed'
+            : 'updated',
     )
     let update = db.from('items').update({ data: updated }).eq('id', item.id)
     update =
@@ -453,7 +457,8 @@ export default function Home() {
     if (error) setError('Check your email and password.')
     else window.location.reload()
   }
-  const milestones = items
+  const activeItems = items.filter((x) => !x.deletedAt)
+  const milestones = activeItems
     .filter((x) => x.kind === 'roadmap')
     .sort((a, b) => a.deadline.localeCompare(b.deadline))
   const src = (value: string) => pictures[value]
@@ -771,7 +776,7 @@ export default function Home() {
           {menu && (
             <div className="pop panel">
               {menu === 'feed' ? (
-                <Feed all items={items} open={inspect} />
+                <Feed all items={activeItems} open={inspect} />
               ) : menu === 'account' ? (
                 <>
                   <h2>
@@ -803,7 +808,7 @@ export default function Home() {
         {member && search && (
           <section className="panel">
             {rows(
-              items
+              activeItems
                 .filter(
                   (x) =>
                     !x.book &&
@@ -911,7 +916,7 @@ export default function Home() {
         {home && (
           <Overview
             tasks={milestones}
-            items={items}
+            items={activeItems}
             open={inspect}
             go={go}
             pictures={pictures}
@@ -923,6 +928,7 @@ export default function Home() {
           <Boards
             key={page}
             kind={page}
+            trash={items.filter((x) => x.kind === 'roadmap' && x.deletedAt)}
             items={
               page === 'roadmap'
                 ? milestones
@@ -1752,7 +1758,7 @@ export default function Home() {
                       })
                     }
                   >
-                    {items
+                    {activeItems
                       .filter(
                         (x) =>
                           x.kind === 'referensi' ||
@@ -1768,7 +1774,7 @@ export default function Home() {
                 </label>
               )}
               {edit.links.map((id) => {
-                const related = items.find((x) => x.id === id)
+                const related = activeItems.find((x) => x.id === id)
                 return related ? (
                   <button key={id} type="button" onClick={() => open(related)}>
                     {related.title} ↗
