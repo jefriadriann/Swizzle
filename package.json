@@ -24,6 +24,7 @@
   },
   "homepage": "https://github.com/jefriadriann/Swizzle#readme",
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/postcss": "^4.3.5",

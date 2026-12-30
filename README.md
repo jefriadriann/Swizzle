@@ -35,3 +35,11 @@ After signing in, open Financial Studio and choose the original Swizzle XLSX. Th
 Keep financial workbooks, baseline JSON, exports and private uploads out of Git. Files under public/concepts are downloadable concept artwork. Upload private brand material through Brand Kit.
 
 Run npm test with Node 22.18+ for model checks.
+
+## Sign-in and collaboration
+
+Sign in with a separate Supabase Auth account per founder. A returning session shows the signed-in email and a confirmation panel. Use Switch account before handing off a shared device. The members display name takes precedence for Jefri and Dhika. A generic legacy name prompts the signed-in user to confirm their display name and stores it in their own Auth metadata. This preference does not grant membership. Never use one shared account for two people.
+
+Activity history is stored with each item for new changes. Display names and timestamps in the feed are for collaboration, not a tamper-resistant audit log. Historical edits without a known editor remain unattributed. Task photos use the existing private bucket.
+
+Live assumptions affect the draft. Daily cups adjust demand per hour before ramps and capacity limits. Days open adjusts weekday and weekend opening rates using the selected calendar month. Labor is cart-specific and payment fees are shared. Save scenario before navigating away to retain a draft.

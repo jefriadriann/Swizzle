@@ -5,6 +5,7 @@ export type Ingredient = {
   note: string
 }
 export type Trial = {
+  scores?: Record<string, number>
   date: string
   author: string
   ingredients: Ingredient[]
@@ -12,6 +13,10 @@ export type Trial = {
   next: string
 }
 export type Item = {
+  history?: { actor: string; action: string; at: string }[]
+  comments?: { actor: string; text: string; at: string }[]
+  checks?: { text: string; done: boolean }[]
+  pinned?: boolean
   ingredientCost?: number
   packagingCost?: number
   price?: number
@@ -56,7 +61,7 @@ export const categories = [
 export const statuses: Record<string, string[]> = {
   brand: ['Proposed', 'Approved', 'Previous concept'],
   resep: ['Draft', 'Testing', 'Ready to sell'],
-  roadmap: ['Not started', 'In progress', 'Complete'],
+  roadmap: ['Not started', 'In progress', 'Review', 'Complete'],
   ide: ['Draft', 'In review', 'Final', 'Archived'],
 }
 export const blank = (kind: string): Item => ({

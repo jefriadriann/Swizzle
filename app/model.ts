@@ -81,6 +81,9 @@ export function forecast(a: Model, cart = 0, scenario = 1) {
       net = profit - (m ? 0 : sum(7, 17))
     cash += net
     return {
+      daysOpen: wd + we,
+      weekdays,
+      weekend: days - weekdays,
       month: m ? date.toISOString().slice(0, 7) : 'M0',
       cups,
       revenue,

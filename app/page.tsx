@@ -1,25 +1,31 @@
 'use client'
 import Image from 'next/image'
-import strawbanCover from '../public/recipes/strawban.webp'
+import { Face, Feed, Overview, record } from './shared'
+import { Boards } from './boards'
+import {
+  House,
+  Rocket,
+  Layers,
+  SquareCheck,
+  ChartNoAxesColumnIncreasing,
+  Bell,
+  Search,
+  ChevronDown,
+  ChartNoAxesColumn,
+} from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  LayoutDashboard,
-  ChartNoAxesCombined,
-  Pencil,
   Images,
   FlaskConical,
-  Route,
-  BadgeCheck,
   ArrowUpRight,
   Plus,
-  Wine,
   ShoppingCart,
   Palette,
   Utensils,
   LogOut,
 } from 'lucide-react'
 import { launchPlan } from './launch-plan'
-import { MilestoneControls } from './milestone-controls'
+
 import { Studio, money } from './studio'
 import { forecast } from './model'
 import { createClient } from '@supabase/supabase-js'
@@ -49,26 +55,18 @@ const pages = {
 }
 type Page = keyof typeof pages
 const icons = [
-  LayoutDashboard,
+  House,
   Images,
   FlaskConical,
-  Route,
-  BadgeCheck,
-  ChartNoAxesCombined,
-  ShoppingCart,
+  Rocket,
+  SquareCheck,
+  ChartNoAxesColumnIncreasing,
+  Layers,
   Palette,
 ]
 const decisionIcons = [Utensils, FlaskConical, ShoppingCart, Palette]
 const decisionCategories = ['Menu', 'Recipe', 'Cart', 'Design']
 const people = ['Jefri', 'Dhika']
-const colors = [
-  '#442723',
-  '#3e3222',
-  '#313526',
-  '#3e2d39',
-  '#382c25',
-  '#2e3a32',
-]
 const bytes = 5 * 1024 * 1024
 const imageTypes = [
   'image/jpeg',
@@ -94,36 +92,6 @@ function socialPlatform(value: string) {
   return null
 }
 
-function SocialLogo({ platform }: { platform: 'TikTok' | 'Instagram' }) {
-  if (platform === 'Instagram')
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        width="44"
-        height="44"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        aria-hidden="true"
-      >
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <circle cx="12" cy="12" r="4" />
-        <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-      </svg>
-    )
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="44"
-      height="44"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M16 2c.3 2.4 1.7 4 4 4.4V10a8.3 8.3 0 0 1-4-1.4v6.7a6.7 6.7 0 1 1-6.7-6.7h1.3v3.7a3 3 0 1 0 1.7 2.7V2z" />
-    </svg>
-  )
-}
-
 export default function Home() {
   const [member, setMember] = useState('')
   const [email, setEmail] = useState('')
@@ -135,20 +103,40 @@ export default function Home() {
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [category, setCategory] = useState('All')
-  const [query, setQuery] = useState('')
-  const [uploader, setUploader] = useState('')
+  const [search, setSearch] = useState('')
+
+  const [account, setAccount] = useState('')
+  const [profile, setProfile] = useState('')
+  const [entered, setEntered] = useState(false)
+  const [menu, setMenu] = useState('')
+  const [identity, setIdentity] = useState('')
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        document.getElementById('find')?.focus()
+      }
+      if (e.key === 'Escape') {
+        setSearch('')
+        setMenu('')
+      }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [])
   const [archive, setArchive] = useState(false)
   const [photo, setPhoto] = useState('')
   const [pictures, setPictures] = useState<Record<string, string>>({})
   const [files, setFiles] = useState<File[]>([])
   const [duplicate, setDuplicate] = useState(false)
+  const [scores, setScores] = useState<Record<string, number>>({})
   const [trial, setTrial] = useState(false)
   const [result, setResult] = useState('')
   const [next, setNext] = useState('')
   const [testDate, setTestDate] = useState('')
   useEffect(() => {
     let active = true
+    let loadedId = ''
     async function load() {
       try {
         if (!db) return
@@ -156,6 +144,7 @@ export default function Home() {
           data: { session },
         } = await db.auth.getSession()
         if (!session) return
+        loadedId = session.user.id
         const { data: membership, error: membershipError } = await db
           .from('members')
           .select('display_name')
@@ -194,7 +183,16 @@ export default function Home() {
           }
         }
         if (active) {
-          setMember(membership.display_name)
+          const name =
+            people.find(
+              (p) =>
+                p.toLowerCase() ===
+                membership.display_name.trim().toLowerCase(),
+            ) ||
+            people.find((p) => p === session.user.user_metadata?.swizzleFounder)
+          setAccount(session.user.email || 'Authenticated member')
+          setProfile(name || '')
+          if (name) setMember(name)
           if (!missing.length) setItems(records)
         }
       } catch (e) {
@@ -208,13 +206,24 @@ export default function Home() {
         if (active) setReady(true)
       }
     }
+    const listener = db?.auth.onAuthStateChange((event, session) => {
+      if (
+        event === 'SIGNED_OUT' ||
+        (event === 'SIGNED_IN' &&
+          session &&
+          loadedId &&
+          loadedId !== session.user.id)
+      )
+        window.location.reload()
+    })
     void load()
     return () => {
+      listener?.data.subscription.unsubscribe()
       active = false
     }
   }, [])
   useEffect(() => {
-    if (!member || !db || busy || edit) return
+    if (!entered || !member || !db || busy || edit) return
     let active = true
     async function sync() {
       if (document.hidden) return
@@ -241,7 +250,7 @@ export default function Home() {
       clearInterval(timer)
       window.removeEventListener('focus', sync)
     }
-  }, [member, busy, edit])
+  }, [entered, member, busy, edit])
   useEffect(() => {
     if (!db) return
     const storage = db.storage.from('swizzle')
@@ -270,16 +279,22 @@ export default function Home() {
     setError('')
     setDuplicate(false)
     setTrial(false)
+    setScores({})
     setResult('')
     setNext('')
     setTestDate(today())
   }
-  async function updateMilestone(
-    item: Item,
-    changes: Pick<Partial<Item>, 'status' | 'outcome'>,
-  ) {
+  async function updateMilestone(item: Item, changes: Partial<Item>) {
     if (!db || !member) throw new Error('Sign in to update milestones.')
-    const updated = { ...item, ...changes, updated: new Date().toISOString() }
+    const updated = record(
+      { ...item, ...changes },
+      member,
+      changes.comments
+        ? 'commented on'
+        : changes.status === 'Complete'
+          ? 'completed'
+          : 'updated',
+    )
     let update = db.from('items').update({ data: updated }).eq('id', item.id)
     update =
       item.updated === undefined
@@ -367,7 +382,7 @@ export default function Home() {
         }),
       )
       const item = {
-        ...edit,
+        ...record(edit, member, edit.author ? 'updated' : 'added'),
         title,
         url: address,
         photos: [...edit.photos, ...uploads],
@@ -378,6 +393,7 @@ export default function Home() {
               ...edit.trials,
               {
                 date: testDate,
+                scores,
                 author: actor,
                 ingredients: structuredClone(edit.ingredients),
                 result,
@@ -426,15 +442,6 @@ export default function Home() {
   const milestones = items
     .filter((x) => x.kind === 'roadmap')
     .sort((a, b) => a.deadline.localeCompare(b.deadline))
-  const completed = milestones.filter((x) => x.status === 'Complete').length
-  const overdue = milestones.filter(late)
-  const working = milestones.filter(
-    (x) => x.status === 'In progress' && !late(x),
-  )
-  const testing = items.filter(
-    (x) => x.kind === 'resep' && !x.archived && x.status === 'Testing',
-  )
-
   const src = (value: string) => pictures[value]
   const tag = (x: Item) => (
     <span
@@ -481,18 +488,6 @@ export default function Home() {
       )}
     </>
   )
-  const first = Math.min(
-    ...milestones.map((x) => Date.parse(x.startDate || x.deadline)),
-  )
-  const span =
-    Math.max(...milestones.map((x) => Date.parse(x.deadline))) -
-    first +
-    86400000
-  const upcoming = milestones.filter((x) => x.status !== 'Complete' && !late(x))
-  const nextMilestone = upcoming[0]
-  const launchPercent = milestones.length
-    ? Math.round((completed / milestones.length) * 100)
-    : 0
   const versions = items.filter((x) => x.book)
   const model = versions.at(-1)?.book
   const projection = model ? forecast(model.values) : []
@@ -507,7 +502,6 @@ export default function Home() {
           (category === 'Sale' ? -1 : 1) * (x.fee || 0),
         0,
       )
-  const [search, setSearch] = useState('')
   const add = (kind: string) =>
     open(
       kind === 'operations'
@@ -520,20 +514,143 @@ export default function Home() {
           }
         : kind === 'brand'
           ? { ...blank(kind), category: 'Packaging' }
-          : kind === 'referensi' && page === 'referensi' && category !== 'All'
-            ? { ...blank(kind), category }
-            : blank(kind),
+          : blank(kind),
     )
-  return (
-    <div className="shell">
-      <aside>
-        <div className="brand" aria-label="Swizzle HQ">
-          <span className="brand-star" aria-hidden="true">
-            ✳
-          </span>
-          <span className="brand-name">swizzle.</span>
-          <span className="brand-hq">HQ</span>
+  async function logout() {
+    await db?.auth.signOut()
+    window.location.reload()
+  }
+  async function enter() {
+    if (!db) return
+    if (!profile) {
+      if (!identity) return
+      setBusy(true)
+      const { error } = await db.auth.updateUser({
+        data: { swizzleFounder: identity },
+      })
+      setBusy(false)
+      if (error) {
+        setError(error.message)
+        return
+      }
+      setMember(identity)
+      setProfile(identity)
+    }
+    setEntered(true)
+  }
+  const go = (p: Page) => {
+    setPage(p)
+    setMenu('')
+    setSearch('')
+    setError('')
+    setBubble('')
+  }
+  const inspect = (x: Item) => {
+    setMenu('')
+    setSearch('')
+    if (x.book) go('financial')
+    else open(x)
+  }
+  const saveChange = async (x: Item, changes: Partial<Item>) => {
+    try {
+      await updateMilestone(x, changes)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save.')
+    }
+  }
+  const logo = (
+    <div className="brand">
+      <span className="brand-name">
+        swizzle.<i>✳</i>
+      </span>
+      <span className="brand-hq">HQ</span>
+    </div>
+  )
+  if (!entered || !member)
+    return (
+      <main className="gate">
+        <div className="panel">
+          {logo}
+          <h1>Founder Workspace</h1>
+          {error && <p role="alert">{error}</p>}
+          {!ready ? (
+            <p>Loading…</p>
+          ) : !db ? (
+            <p>Connect Supabase to sign in.</p>
+          ) : account ? (
+            <div className="stack">
+              <p>Signed in as {account}</p>
+              {profile ? (
+                <h2>
+                  <Face name={profile} /> {profile}
+                </h2>
+              ) : (
+                <label>
+                  Confirm your name for this account
+                  <select
+                    value={identity}
+                    onChange={(e) => setIdentity(e.target.value)}
+                  >
+                    <option value="">Choose your name</option>
+                    {people.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button
+                className="primary"
+                disabled={busy || (!identity && !profile)}
+                onClick={enter}
+              >
+                {profile || identity
+                  ? 'Continue as ' + (profile || identity)
+                  : 'Select your profile'}
+              </button>
+              <button onClick={logout}>Switch account</button>
+            </div>
+          ) : (
+            <form onSubmit={login}>
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              <button disabled={busy} className="primary">
+                Sign in
+              </button>
+            </form>
+          )}
         </div>
+      </main>
+    )
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    }).format(new Date()),
+  )
+  const home = page === 'dashboard',
+    finance = page === 'financial'
+  return (
+    <div className={'shell ' + page}>
+      <aside>
+        {logo}{' '}
         <nav aria-label="Workspace">
           {Object.entries(pages).map(([k, label], i) => {
             const Icon = icons[i]
@@ -543,9 +660,9 @@ export default function Home() {
                 className={page === k ? 'selected' : ''}
                 aria-current={page === k ? 'page' : undefined}
                 onClick={() => {
-                  setPage(k as Page)
+                  go(k as Page)
                   setArchive(false)
-                  setQuery('')
+
                   setError('')
                   setBubble('')
                 }}
@@ -558,21 +675,104 @@ export default function Home() {
         </nav>
       </aside>
       <main>
-        {member && (
-          <div className="bar">
-            <b>Founder Workspace　 /　 {pages[page]}</b>
+        <div className="bar">
+          <button className="crumb" onClick={() => go('dashboard')}>
+            <House />
+            {home ? 'Founder Workspace' : 'Swizzle HQ'}　/　<b>{pages[page]}</b>
+          </button>
+          <label className="find">
+            <Search />
             <input
-              aria-label="Search workspace"
-              placeholder="Search workspace…"
+              id="find"
+              placeholder="Search or run a command (⌘K)"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <span>{member}</span>
-            <button className="primary" onClick={() => add('roadmap')}>
-              ＋ Add task
-            </button>
-          </div>
-        )}
+          </label>
+          <button
+            className="profiles"
+            aria-label="Account"
+            onClick={() => setMenu(menu === 'account' ? '' : 'account')}
+          >
+            {people.map((n) => (
+              <span
+                key={n}
+                className={n === member ? 'current' : ''}
+                title={n === member ? 'Signed in as ' + member : n}
+              >
+                <Face name={n} />
+              </span>
+            ))}
+          </button>
+          <button
+            aria-label="Activity"
+            className="bell"
+            onClick={() => setMenu(menu === 'feed' ? '' : 'feed')}
+          >
+            <Bell />
+          </button>
+          <button
+            className="primary"
+            onClick={() =>
+              finance
+                ? document.getElementById('run')?.click()
+                : add(
+                    page === 'resep'
+                      ? 'resep'
+                      : page === 'referensi'
+                        ? 'ide'
+                        : 'roadmap',
+                  )
+            }
+          >
+            <Plus />
+            {finance
+              ? 'Run scenario'
+              : page === 'resep'
+                ? 'New recipe'
+                : page === 'referensi'
+                  ? 'New decision'
+                  : 'Add task'}
+          </button>
+          <button
+            className="primary drop"
+            aria-label="Quick actions"
+            onClick={() => setMenu(menu === 'add' ? '' : 'add')}
+          >
+            <ChevronDown />
+          </button>
+          {menu && (
+            <div className="pop panel">
+              {menu === 'feed' ? (
+                <Feed all items={items} open={inspect} />
+              ) : menu === 'account' ? (
+                <>
+                  <h2>
+                    <Face name={member} /> {member}
+                  </h2>
+                  <p>{account}</p>
+                  <button onClick={logout}>
+                    <LogOut /> Sign out
+                  </button>
+                </>
+              ) : (
+                ['resep', 'referensi', 'ide', 'roadmap', 'operations'].map(
+                  (k) => (
+                    <button
+                      key={k}
+                      onClick={() => {
+                        setMenu('')
+                        add(k)
+                      }}
+                    >
+                      ＋ {pages[k as Page]}
+                    </button>
+                  ),
+                )
+              )}
+            </div>
+          )}
+        </div>
         {member && search && (
           <section className="panel">
             {rows(
@@ -590,49 +790,73 @@ export default function Home() {
             )}
           </section>
         )}
-        <header>
-          <div>
-            <h1>
-              {page === 'dashboard' && member
-                ? 'Hello, ' + member + '.'
-                : pages[page]}
-            </h1>
-            {member && <p>{dateLabel(today())}　·　Swizzle HQ</p>}
-          </div>
-          <div className="header-actions">
-            {page === 'dashboard' && member && (
-              <>
-                <button onClick={() => add('resep')}>
-                  <FlaskConical size={16} /> New recipe
-                </button>
-                <button onClick={() => setPage('financial')}>
-                  Financial Studio
-                </button>
-              </>
-            )}
-            {member && (
-              <button
-                title="Sign out"
-                aria-label="Sign out"
-                onClick={async () => {
-                  await db?.auth.signOut()
-                  window.location.reload()
-                }}
-              >
-                <LogOut size={17} />
-              </button>
-            )}
-            {page !== 'dashboard' &&
-              page !== 'financial' &&
-              ready &&
-              member && (
+        {!finance && (
+          <header>
+            <div>
+              <h1>
+                {home
+                  ? (hour < 12
+                      ? 'Morning'
+                      : hour < 18
+                        ? 'Afternoon'
+                        : 'Evening') +
+                    ', ' +
+                    member +
+                    '.'
+                  : pages[page]}
+                <i className="rays" />
+              </h1>
+              <p>
+                {home
+                  ? new Date().toLocaleDateString('en-US', {
+                      timeZone: 'Asia/Jakarta',
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    }) + '　·　Swizzle HQ — Founder Command Center'
+                  : {
+                      resep:
+                        'Create, test, and refine Swizzle’s smoothie recipes.',
+                      referensi:
+                        'Visual and creative references for Swizzle — recipes, cart, packaging, and brand world.',
+                      roadmap:
+                        'Turn our launch plan into action. Collaborate, track progress, and get Swizzle ready for launch.',
+                      ide: 'Record choices and review proposals together.',
+                      brand: 'Shared artwork, colors and visual identity.',
+                      operations: 'Track real sales, expenses and cash flow.',
+                    }[page]}
+              </p>
+              {home && (
+                <div className="team">
+                  {people.map((n) => (
+                    <button key={n} onClick={() => setMenu('account')}>
+                      <Face name={n} /> {n}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="header-actions">
+              {home ? (
+                <>
+                  <button onClick={() => add('resep')}>
+                    <FlaskConical />
+                    New recipe
+                  </button>
+                  <button onClick={() => go('financial')}>
+                    <ChartNoAxesColumn />
+                    Edit assumptions
+                  </button>
+                </>
+              ) : (
                 <button className="primary" onClick={() => add(page)}>
-                  <Plus size={16} />{' '}
+                  <Plus />
                   {
                     {
+                      resep: 'New recipe',
                       referensi: 'Add reference',
-                      resep: 'Add recipe',
-                      roadmap: 'Add milestone',
+                      roadmap: 'New task',
                       ide: 'Add decision',
                       operations: 'Log entry',
                       brand: 'Add asset',
@@ -640,8 +864,9 @@ export default function Home() {
                   }
                 </button>
               )}
-          </div>
-        </header>
+            </div>
+          </header>
+        )}
         {bubble && (
           <div role="status" className="notice">
             {bubble}
@@ -653,680 +878,200 @@ export default function Home() {
             {error}
           </div>
         )}
-        {!ready ? (
-          <p>Loading workspace…</p>
-        ) : !db ? (
-          <section className="panel login">
-            <h2>Workspace setup required</h2>
-            <p>Connect Supabase to enable shared access for Jefri and Dhika.</p>
-          </section>
-        ) : !member ? (
-          <form className="panel login" onSubmit={login}>
-            <h2>Sign in</h2>
-            <label>
-              Email
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            <button className="primary" disabled={busy}>
-              Sign in
-            </button>
-          </form>
-        ) : (
-          <>
-            {page === 'dashboard' && (
-              <>
-                <div className="stack">
-                  <section className="launch">
-                    <div>
-                      <small>LAUNCH PREP</small>
-                      <h2>
-                        Let’s get Swizzle
-                        <br />
-                        ready for launch.
-                      </h2>
-                    </div>
-                    <div>
-                      Launch readiness
-                      <h2>
-                        {completed} / {milestones.length}
-                      </h2>
-                      <progress value={launchPercent} max={100} />
-                    </div>
-                    <div>
-                      Next task
-                      <button
-                        onClick={() =>
-                          nextMilestone
-                            ? open(nextMilestone)
-                            : setPage('roadmap')
-                        }
-                      >
-                        {nextMilestone?.title || 'View launch board'} ↗
-                      </button>
-                      {nextMilestone && dateLabel(nextMilestone.deadline)}
-                    </div>
-                  </section>
-                  <div className="tiles">
-                    <section className="panel">
-                      <h2>Active tasks</h2>
-                      <strong className="metric">{working.length}</strong> in
-                      progress　
-                      <span className="tag red">{overdue.length} overdue</span>
-                      {rows([...overdue, ...upcoming].slice(0, 4), 'All clear')}
-                    </section>
-                    <section className="panel">
-                      <h2>Testing recipes</h2>
-                      <strong className="metric">{testing.length}</strong> in
-                      testing
-                      {rows(testing.slice(0, 4), 'No recipes in testing.')}
-                    </section>
-                    <section className="panel">
-                      <h2>Cash outlook</h2>
-                      {model && (
-                        <>
-                          <strong className="metric">
-                            {money(projection[3].revenue)}
-                          </strong>
-                          <p>Projected M3 revenue · Selis / Base</p>
-                          <div className="bars">
-                            {projection.slice(1, 13).map((r) => (
-                              <i
-                                key={r.month}
-                                title={r.month + ' ' + money(r.revenue)}
-                                style={{
-                                  height:
-                                    (100 * r.revenue) /
-                                      Math.max(
-                                        1,
-                                        ...projection
-                                          .slice(1, 13)
-                                          .map((x) => x.revenue),
-                                      ) +
-                                    '%',
-                                }}
-                              />
-                            ))}
-                          </div>
-                        </>
-                      )}
-                      <button onClick={() => setPage('financial')}>
-                        {model ? 'View forecast' : 'Import financial model'} ↗
-                      </button>
-                    </section>
-                  </div>
-                  <div className="dashboard-grid">
-                    <section className="panel">
-                      <h2>Launch timeline</h2>
-                      {milestones.map((x) => {
-                        const start = Date.parse(x.startDate || x.deadline)
-                        return (
-                          <button
-                            className="row gantt"
-                            key={x.id}
-                            onClick={() => open(x)}
-                          >
-                            <span>{x.title}</span>
-                            <span>
-                              <i
-                                style={{
-                                  marginLeft:
-                                    (100 * (start - first)) / span + '%',
-                                  width:
-                                    (100 *
-                                      (Date.parse(x.deadline) -
-                                        start +
-                                        86400000)) /
-                                      span +
-                                    '%',
-                                  background:
-                                    x.status === 'Complete'
-                                      ? '#8ac89d'
-                                      : late(x)
-                                        ? '#ffbccb'
-                                        : '#cff56b',
-                                }}
-                              />
-                            </span>
-                            <small>{dateLabel(x.deadline).slice(0, 6)}</small>
-                          </button>
-                        )
-                      })}
-                    </section>
-                    <section className="panel">
-                      <h2>Recent activity</h2>
-                      {items
-                        .slice()
-                        .sort((a, b) =>
-                          (b.updated || b.created).localeCompare(
-                            a.updated || a.created,
-                          ),
-                        )
-                        .slice(0, 5)
-                        .map((x) => (
-                          <button
-                            className="row"
-                            key={x.id}
-                            onClick={() =>
-                              x.book ? setPage('financial') : open(x)
-                            }
-                          >
-                            {x.title}
-                            <small>{dateLabel(x.updated || x.created)}</small>
-                          </button>
-                        ))}
-                    </section>
-                  </div>
-                </div>
-              </>
-            )}
-            {page === 'referensi' && (
-              <>
-                <div className="tabs">
-                  {['All', ...categories].map((c) => (
+        {home && (
+          <Overview
+            tasks={milestones}
+            items={items}
+            open={inspect}
+            go={go}
+            pictures={pictures}
+            projection={projection}
+            toggle={(x) => saveChange(x, { status: 'Complete' })}
+          />
+        )}
+        {['roadmap', 'referensi', 'resep'].includes(page) && (
+          <Boards
+            key={page}
+            kind={page}
+            items={
+              page === 'roadmap'
+                ? milestones
+                : items.filter((x) => x.kind === page)
+            }
+            pictures={pictures}
+            open={open}
+            member={member}
+            update={saveChange}
+          />
+        )}
+        {page === 'ide' && (
+          <div className="decisions">
+            {decisionCategories.map((category, index) => {
+              const Icon = decisionIcons[index]
+              const choices = items.filter(
+                (item) => item.kind === 'ide' && item.category === category,
+              )
+              return (
+                <section className="panel decision" key={category}>
+                  <div className="decision-heading">
+                    <span>
+                      <Icon size={22} />
+                    </span>
+                    <h2>{category}</h2>
                     <button
-                      key={c}
-                      className={category === c ? 'selected' : ''}
-                      aria-pressed={category === c}
-                      onClick={() => {
-                        setCategory(c)
-                        setUploader('')
-                        setQuery('')
-                      }}
+                      aria-label={'Add ' + category.toLowerCase() + ' decision'}
+                      onClick={() => open({ ...blank('ide'), category })}
                     >
-                      {c}
+                      <Plus size={17} />
                     </button>
-                  ))}
-                </div>
-                <div className="filters">
-                  <input
-                    placeholder="Search references"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  <select
-                    aria-label="Contributor"
-                    value={uploader}
-                    onChange={(e) => setUploader(e.target.value)}
-                  >
-                    <option value="">All contributors</option>
-                    {[
-                      ...new Set(
-                        items
-                          .filter(
-                            (x) =>
-                              x.kind === 'referensi' &&
-                              (category === 'All' || x.category === category),
-                          )
-                          .map((x) => x.author),
-                      ),
-                    ].map((p) => (
-                      <option key={p}>{p}</option>
-                    ))}
-                  </select>
-                  <label className="inline">
-                    <input
-                      type="checkbox"
-                      checked={archive}
-                      onChange={(e) => setArchive(e.target.checked)}
-                    />{' '}
-                    Archive
-                  </label>
-                </div>
-              </>
-            )}
-            {page === 'resep' && (
-              <div className="filters">
-                <input
-                  placeholder="Search recipes"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <label className="inline">
-                  <input
-                    type="checkbox"
-                    checked={archive}
-                    onChange={(e) => setArchive(e.target.checked)}
-                  />
-                  Archived
-                </label>
-              </div>
-            )}
-            {(page === 'resep' || page === 'referensi') &&
-              (() => {
-                const visible = items.filter(
-                  (x) =>
-                    x.kind === page &&
-                    (page === 'resep'
-                      ? x.archived === archive &&
-                        x.title.toLowerCase().includes(query.toLowerCase())
-                      : x.archived === archive &&
-                        (category === 'All' || category === x.category) &&
-                        (!uploader || x.author === uploader) &&
-                        [x.title, x.note, x.tags]
-                          .join(' ')
-                          .toLowerCase()
-                          .includes(query.toLowerCase())),
-                )
-                if (page === 'referensi')
-                  visible.sort((a, b) => b.created.localeCompare(a.created))
-                return visible.length ? (
-                  <div className="cards">
-                    {visible.map((x, i) => {
-                      const platform =
-                        page === 'referensi' && x.category !== 'Design'
-                          ? socialPlatform(x.url)
-                          : null
-                      const address =
-                        page === 'referensi' &&
-                        x.category !== 'Design' &&
-                        safeUrl(x.url)
-                          ? x.url.trim()
-                          : null
-                      const illustrated =
-                        x.id === 'swizzle-example-strawban-v1' ||
-                        /strawban|mango|choco|matcha/i.test(x.title)
-                      const cover = (
-                        <div
-                          className={
-                            'cover ' +
-                            (illustrated ? 'recipe-cover ' : '') +
-                            (platform
-                              ? 'social-cover ' + platform.toLowerCase()
-                              : '')
-                          }
-                          style={
-                            platform
-                              ? undefined
-                              : { background: colors[i % colors.length] }
-                          }
-                        >
-                          {platform ? (
-                            <>
-                              <SocialLogo platform={platform} />
-                              <span>{platform}</span>
-                            </>
-                          ) : x.photos[0] && src(x.photos[0]) ? (
-                            <div
-                              className="picture"
-                              style={{
-                                backgroundImage:
-                                  'url(' + src(x.photos[0]) + ')',
-                              }}
-                            />
-                          ) : page === 'referensi' ? (
-                            <Images size={38} strokeWidth={1.2} />
-                          ) : illustrated ? (
-                            <Image
-                              src={
-                                /mango/i.test(x.title)
-                                  ? '/concepts/mango-banana.png'
-                                  : /choco/i.test(x.title)
-                                    ? '/concepts/choco-banana.png'
-                                    : /matcha/i.test(x.title)
-                                      ? '/concepts/matcha.png'
-                                      : strawbanCover
-                              }
-                              alt="Smoothie concept"
-                              fill
-                              sizes="(max-width: 760px) 50vw, 33vw"
-                            />
-                          ) : (
-                            <Wine size={44} strokeWidth={1.2} />
-                          )}
-                        </div>
-                      )
-                      if (page === 'referensi')
-                        return (
-                          <article className="card reference-card" key={x.id}>
-                            {address ? (
-                              <a
-                                className="reference-cover"
-                                href={address}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={'Open ' + x.title}
-                              >
-                                {cover}
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                className="reference-cover"
-                                aria-label={'View ' + x.title}
-                                onClick={() => open(x)}
-                              >
-                                {cover}
-                              </button>
-                            )}
-                            <div className="card-copy">
-                              <div className="reference-tools">
-                                {tag(x)}
-                                <button
-                                  type="button"
-                                  className="reference-edit"
-                                  onClick={() => open(x)}
-                                  aria-label={'Edit ' + x.title}
-                                >
-                                  <Pencil size={13} /> Edit
-                                </button>
-                              </div>
-                              <h2>
-                                {address ? (
-                                  <a
-                                    href={address}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    {x.title} <ArrowUpRight size={15} />
-                                  </a>
-                                ) : (
-                                  x.title
-                                )}
-                              </h2>
-                              <p>
-                                {x.author} · {dateLabel(x.created)}
-                              </p>
-                            </div>
-                          </article>
-                        )
-                      return (
-                        <button
-                          className="card"
-                          key={x.id}
-                          onClick={() => open(x)}
-                        >
-                          {cover}
-                          <div className="card-copy">
-                            {tag(x)}
-                            <h2>{x.title}</h2>
-                            <p>
-                              {x.ingredients.map((y) => y.name).join(' · ')}
-                            </p>
-                            <small>View details ↗</small>
-                          </div>
-                        </button>
-                      )
-                    })}
                   </div>
-                ) : (
-                  <section className="panel empty">
-                    No {page === 'resep' ? 'recipes' : 'references'} yet.
-                  </section>
-                )
-              })()}
-            {page === 'ide' && (
-              <div className="decisions">
-                {decisionCategories.map((category, index) => {
-                  const Icon = decisionIcons[index]
-                  const choices = items.filter(
-                    (item) => item.kind === 'ide' && item.category === category,
-                  )
-                  return (
-                    <section className="panel decision" key={category}>
-                      <div className="decision-heading">
-                        <span>
-                          <Icon size={22} />
-                        </span>
-                        <h2>{category}</h2>
-                        <button
-                          aria-label={
-                            'Add ' + category.toLowerCase() + ' decision'
-                          }
-                          onClick={() => open({ ...blank('ide'), category })}
-                        >
-                          <Plus size={17} />
-                        </button>
-                      </div>
-                      {choices.length ? (
-                        choices.map((choice) => (
-                          <button
-                            className="row"
-                            key={choice.id}
-                            onClick={() => open(choice)}
-                          >
-                            <span>
-                              <strong>
-                                {tag(choice)} {choice.decision || choice.title}
-                              </strong>
-                              {choice.decision && <small>{choice.title}</small>}
-                            </span>
-                            <ArrowUpRight size={16} />
-                          </button>
-                        ))
-                      ) : (
-                        <p>No decision yet.</p>
-                      )}
-                    </section>
-                  )
-                })}
-              </div>
-            )}
-            {page === 'financial' && (
-              <Studio
-                versions={versions}
-                busy={busy}
-                save={async (book) => {
-                  if (!db || !member || busy) return false
-                  setBusy(true)
-                  setError('')
-                  const item = {
-                    ...blank('financial'),
-                    title: 'Financial forecast',
-                    book,
-                    author: member,
-                  }
-                  try {
-                    const { error } = await db
-                      .from('items')
-                      .insert({ id: item.id, data: item })
-                    if (error) throw error
-                    setItems((prev) => [...prev, item])
-                    setBubble('Shared forecast saved.')
-                    return true
-                  } catch {
-                    setError('Could not save forecast. Try again.')
-                    return false
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              />
-            )}
-            {page === 'operations' && (
-              <div className="stack">
-                <div className="tiles">
-                  {Object.entries({
-                    'Net sales': total('Sale'),
-                    Expenses: total('Expense'),
-                    'Net cash': total('Sale') - total('Expense'),
-                  }).map(([label, v]) => (
-                    <section key={label} className="panel">
-                      {label}
-                      <h2>{money(v)}</h2>
-                    </section>
-                  ))}
-                </div>
-                <section className="panel">
-                  <h2>Actual transactions · all time</h2>
-                  <label className="inline">
-                    <input
-                      type="checkbox"
-                      checked={archive}
-                      onChange={(e) => setArchive(e.target.checked)}
-                    />
-                    Archived
-                  </label>
-                  {logs
-                    .filter((x) => x.archived === archive)
-                    .sort((a, b) => b.deadline.localeCompare(a.deadline))
-                    .map((x) => (
+                  {choices.length ? (
+                    choices.map((choice) => (
                       <button
                         className="row"
-                        key={x.id}
-                        onClick={() => open(x)}
+                        key={choice.id}
+                        onClick={() => open(choice)}
                       >
                         <span>
-                          {x.title}
-                          <small>
-                            {x.deadline} · {x.category} · {x.location}
-                          </small>
+                          <strong>
+                            {tag(choice)} {choice.decision || choice.title}
+                          </strong>
+                          {choice.decision && <small>{choice.title}</small>}
                         </span>
-                        {x.quantity} × {money(x.amount || 0)}
+                        <ArrowUpRight size={16} />
                       </button>
-                    ))}
-                </section>
-              </div>
-            )}
-            {page === 'brand' && (
-              <div className="stack">
-                <section className="panel">
-                  <h2>Manrope · Proposed visual identity</h2>
-                  {['#143D29', '#D8FF52', '#FAFAF7'].map((c) => (
-                    <button
-                      key={c}
-                      style={{
-                        background: c,
-                        color: c === '#143D29' ? 'white' : 'black',
-                      }}
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(c)
-                        setBubble('Color copied')
-                      }}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                  {rows(
-                    items.filter((x) => x.kind === 'brand'),
-                    'Add an asset to start your shared collection.',
+                    ))
+                  ) : (
+                    <p>No decision yet.</p>
                   )}
                 </section>
-                <h2>Concept artwork · download originals</h2>
-                <div className="tiles">
-                  {[
-                    'strawban',
-                    'mango-banana',
-                    'choco-banana',
-                    'matcha',
-                    'mobile-cart',
-                    'takeaway-cups',
-                  ].map((n) => (
-                    <a
-                      className="card"
-                      key={n}
-                      download
-                      href={'/concepts/' + n + '.png'}
-                    >
-                      <Image
-                        width={512}
-                        height={512}
-                        alt={n}
-                        src={'/concepts/' + n + '.png'}
-                      />
-                      <div className="card-copy">{n} ↓</div>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-            {page === 'roadmap' && (
-              <section className="panel roadmap-panel">
-                <div className="roadmap-progress">
-                  <div>
-                    <h2>
-                      {completed} of {milestones.length} complete
-                    </h2>
-                    <progress
-                      aria-label="Milestones completed"
-                      value={completed}
-                      max={milestones.length || 1}
-                    />
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>In progress</dt>
-                      <dd>{working.length}</dd>
-                    </div>
-                    <div>
-                      <dt>Overdue</dt>
-                      <dd>{overdue.length}</dd>
-                    </div>
-                  </dl>
-                </div>
-                {milestones.length ? (
-                  <ol className="launch-track">
-                    {milestones.map((x, index) => {
-                      const month = x.deadline.slice(0, 7)
-                      const firstOfMonth =
-                        index === 0 ||
-                        month !== milestones[index - 1].deadline.slice(0, 7)
-                      return (
-                        <li key={x.id}>
-                          {firstOfMonth && (
-                            <h3 className="track-month">
-                              {new Intl.DateTimeFormat('en', {
-                                month: 'long',
-                                year: 'numeric',
-                                timeZone: 'UTC',
-                              }).format(new Date(x.deadline))}
-                            </h3>
-                          )}
-                          <div
-                            className="track-stop"
-                            data-complete={x.status === 'Complete'}
-                          >
-                            <span className="track-marker" aria-hidden="true">
-                              {String(index + 1).padStart(2, '0')}
-                            </span>
-                            <article className="track-card">
-                              <button
-                                className="track-details"
-                                onClick={() => open(x)}
-                                aria-label={'Edit milestone ' + x.title}
-                              >
-                                <span className="track-meta">
-                                  <span>
-                                    {x.startDate && x.startDate !== x.deadline
-                                      ? dateLabel(x.startDate) + ' – '
-                                      : ''}
-                                    {dateLabel(x.deadline)}
-                                  </span>
-                                  {tag(x)}
-                                </span>
-                                <strong>{x.title}</strong>
-                                {x.note && <p>{x.note}</p>}
-                                {x.pic && <small>{x.pic}</small>}
-                              </button>
-                              <MilestoneControls
-                                item={x}
-                                save={(changes) => updateMilestone(x, changes)}
-                              />
-                            </article>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                ) : (
-                  <p>Add your first milestone to start the roadmap.</p>
-                )}
-              </section>
-            )}
-          </>
+              )
+            })}
+          </div>
+        )}
+        {page === 'financial' && (
+          <Studio
+            versions={versions}
+            busy={busy}
+            save={async (book) => {
+              if (!db || !member || busy) return false
+              setBusy(true)
+              setError('')
+              const item = {
+                ...record(blank('financial'), member, 'updated'),
+                title: 'Financial forecast',
+                book,
+                author: member,
+              }
+              try {
+                const { error } = await db
+                  .from('items')
+                  .insert({ id: item.id, data: item })
+                if (error) throw error
+                setItems((prev) => [...prev, item])
+                setBubble('Shared forecast saved.')
+                return true
+              } catch {
+                setError('Could not save forecast. Try again.')
+                return false
+              } finally {
+                setBusy(false)
+              }
+            }}
+          />
+        )}
+        {page === 'operations' && (
+          <div className="stack">
+            <div className="tiles">
+              {Object.entries({
+                'Net sales': total('Sale'),
+                Expenses: total('Expense'),
+                'Net cash': total('Sale') - total('Expense'),
+              }).map(([label, v]) => (
+                <section key={label} className="panel">
+                  {label}
+                  <h2>{money(v)}</h2>
+                </section>
+              ))}
+            </div>
+            <section className="panel">
+              <h2>Actual transactions · all time</h2>
+              <label className="inline">
+                <input
+                  type="checkbox"
+                  checked={archive}
+                  onChange={(e) => setArchive(e.target.checked)}
+                />
+                Archived
+              </label>
+              {logs
+                .filter((x) => x.archived === archive)
+                .sort((a, b) => b.deadline.localeCompare(a.deadline))
+                .map((x) => (
+                  <button className="row" key={x.id} onClick={() => open(x)}>
+                    <span>
+                      {x.title}
+                      <small>
+                        {x.deadline} · {x.category} · {x.location}
+                      </small>
+                    </span>
+                    {x.quantity} × {money(x.amount || 0)}
+                  </button>
+                ))}
+            </section>
+          </div>
+        )}
+        {page === 'brand' && (
+          <div className="stack">
+            <section className="panel">
+              <h2>Manrope · Proposed visual identity</h2>
+              {['#143D29', '#D8FF52', '#FAFAF7'].map((c) => (
+                <button
+                  key={c}
+                  style={{
+                    background: c,
+                    color: c === '#143D29' ? 'white' : 'black',
+                  }}
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(c)
+                    setBubble('Color copied')
+                  }}
+                >
+                  {c}
+                </button>
+              ))}
+              {rows(
+                items.filter((x) => x.kind === 'brand'),
+                'Add an asset to start your shared collection.',
+              )}
+            </section>
+            <h2>Concept artwork · download originals</h2>
+            <div className="tiles">
+              {[
+                'strawban',
+                'mango-banana',
+                'choco-banana',
+                'matcha',
+                'mobile-cart',
+                'takeaway-cups',
+              ].map((n) => (
+                <a
+                  className="card"
+                  key={n}
+                  download
+                  href={'/concepts/' + n + '.png'}
+                >
+                  <Image
+                    width={512}
+                    height={512}
+                    alt={n}
+                    src={'/concepts/' + n + '.png'}
+                  />
+                  <div className="card-copy">{n} ↓</div>
+                </a>
+              ))}
+            </div>
+          </div>
         )}
       </main>
       {edit && (
@@ -1533,7 +1278,9 @@ export default function Home() {
                   onChange={(e) => patch({ note: e.target.value })}
                 />
               </label>
-              {['referensi', 'brand', 'resep'].includes(edit.kind) && (
+              {['referensi', 'brand', 'resep', 'roadmap'].includes(
+                edit.kind,
+              ) && (
                 <>
                   {edit.category !== 'Design' && safeUrl(edit.url) && (
                     <a href={edit.url} target="_blank" rel="noreferrer">
@@ -1825,6 +1572,29 @@ export default function Home() {
                           onChange={(e) => setTestDate(e.target.value)}
                         />
                       </label>
+                      <label>Sensory scores · optional, out of 10</label>
+                      <div className="tiles">
+                        {['Taste', 'Texture', 'Aroma', 'Overall'].map(
+                          (name) => (
+                            <label key={name}>
+                              {name}
+                              <input
+                                type="number"
+                                min="0"
+                                max="10"
+                                step=".1"
+                                value={scores[name] ?? ''}
+                                onChange={(e) => {
+                                  const next = { ...scores }
+                                  if (!e.target.value) delete next[name]
+                                  else next[name] = +e.target.value
+                                  setScores(next)
+                                }}
+                              />
+                            </label>
+                          ),
+                        )}
+                      </div>
                       <label>
                         Results
                         <textarea
