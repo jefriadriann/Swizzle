@@ -24,7 +24,14 @@ Use Node.js 22+ and run `npm ci`. Copy `.env.example` to `.env.local` and fill i
 
 Run `npm run lint`, `npm run build`, and `npm run typecheck`. The first build generates the required Next.js type declarations.
 
-## Backlog
+## Founder workspace
 
-- Cost per serving
-- Cart supplier quote comparison
+The redesign uses the existing members, items and private swizzle bucket. No additional migration or credentials are needed for an existing installation with the policies above. Deploy main using the existing Vercel integration. Check that a non-member cannot read items and verify a second founder can see a new record after switching back to the tab or waiting 30 seconds. Editing pauses automatic refresh. If an entry changed, copy your draft and reload.
+
+### Import the forecast
+
+After signing in, open Financial Studio and choose the original Swizzle XLSX. The browser reads Assumptions and Expenses from the supplied workbook layout. Check the preview, then choose Save shared version. Each save appends a separate item. The latest version drives the overview. Older versions can be previewed and saved again. Use decimal fractions for rates and an Excel date serial for the start of the month. The forecast covers startup and 36 calendar months, with no holiday adjustments. Operations logs are separate from the model.
+
+Keep financial workbooks, baseline JSON, exports and private uploads out of Git. Files under public/concepts are downloadable concept artwork. Upload private brand material through Brand Kit.
+
+Run npm test with Node 22.18+ for model checks.
