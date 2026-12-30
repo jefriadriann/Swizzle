@@ -21,6 +21,7 @@ import {
   Plus,
   ShoppingCart,
   Palette,
+  NotebookPen,
   Utensils,
   LogOut,
 } from 'lucide-react'
@@ -52,6 +53,7 @@ const pages = {
   financial: 'Financial Studio',
   operations: 'Operations',
   brand: 'Brand Kit',
+  notes: 'Notes',
 }
 type Page = keyof typeof pages
 const icons = [
@@ -63,6 +65,7 @@ const icons = [
   ChartNoAxesColumnIncreasing,
   Layers,
   Palette,
+  NotebookPen,
 ]
 const decisionIcons = [Utensils, FlaskConical, ShoppingCart, Palette]
 const decisionCategories = ['Menu', 'Recipe', 'Cart', 'Design']
@@ -317,7 +320,10 @@ export default function Home() {
     const photoOnly = edit.kind === 'referensi' && edit.category === 'Design'
     const address = photoOnly ? '' : edit.url.trim()
     const platform = edit.kind === 'referensi' ? socialPlatform(address) : null
-    const title = edit.title.trim() || (platform ? platform + ' reference' : '')
+    const title =
+      edit.kind === 'notes'
+        ? edit.note.trim().split(/\r?\n/)[0].slice(0, 80)
+        : edit.title.trim() || (platform ? platform + ' reference' : '')
     if (photoOnly && !edit.photos.length && !files.length) {
       setError('Add at least one design photo.')
       return
@@ -331,7 +337,11 @@ export default function Home() {
       return
     }
     if (!title) {
-      setError('Enter a title.')
+      setError(
+        edit.kind === 'notes'
+          ? 'Write something before saving.'
+          : 'Enter a title.',
+      )
       return
     }
     if (
@@ -420,6 +430,10 @@ export default function Home() {
           )
         if (response.error) throw new Error(response.error.message)
       } else throw new Error('Sign in to save changes.')
+      if (item.kind === 'notes') {
+        setNoteSearch('')
+        setArchive(item.archived)
+      }
       setItems(all)
       setEdit(null)
       setBubble('Saved.')
@@ -491,6 +505,19 @@ export default function Home() {
   const versions = items.filter((x) => x.book)
   const model = versions.at(-1)?.book
   const projection = model ? forecast(model.values) : []
+  const [noteSearch, setNoteSearch] = useState('')
+  const notes = items
+    .filter(
+      (x) =>
+        x.kind === 'notes' &&
+        x.archived === archive &&
+        x.note.toLowerCase().includes(noteSearch.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(!!b.pinned) - Number(!!a.pinned) ||
+        b.updated.localeCompare(a.updated),
+    )
   const logs = items.filter((x) => x.kind === 'operations')
   const total = (category: string) =>
     logs
@@ -824,6 +851,8 @@ export default function Home() {
                         'Turn our launch plan into action. Collaborate, track progress, and get Swizzle ready for launch.',
                       ide: 'Record choices and review proposals together.',
                       brand: 'Shared artwork, colors and visual identity.',
+                      notes:
+                        'A shared space for ideas, reminders, and anything in between.',
                       operations: 'Track real sales, expenses and cash flow.',
                     }[page]}
               </p>
@@ -860,6 +889,7 @@ export default function Home() {
                       ide: 'Add decision',
                       operations: 'Log entry',
                       brand: 'Add asset',
+                      notes: 'New note',
                     }[page]
                   }
                 </button>
@@ -1021,6 +1051,51 @@ export default function Home() {
             </section>
           </div>
         )}
+        {page === 'notes' && (
+          <div className="stack">
+            <div className="tools">
+              <input
+                type="search"
+                aria-label="Search notes"
+                placeholder="Search notes…"
+                style={{ maxWidth: 400 }}
+                value={noteSearch}
+                onChange={(e) => setNoteSearch(e.target.value)}
+              />
+              <label className="inline">
+                <input
+                  type="checkbox"
+                  checked={archive}
+                  onChange={(e) => setArchive(e.target.checked)}
+                />
+                Archived
+              </label>
+            </div>
+            <div className="tiles notesGrid">
+              {!archive && (
+                <button className="panel compose" onClick={() => add('notes')}>
+                  <NotebookPen /> Write a note…
+                </button>
+              )}
+              {notes.map((n) => (
+                <button className="panel" key={n.id} onClick={() => open(n)}>
+                  <strong>
+                    {n.pinned ? '★ ' : ''}
+                    {n.title}
+                  </strong>
+                  <p>{n.note.trim().slice(n.title.length).trim()}</p>
+                  <small>
+                    {n.history?.at(-1)?.actor || n.author} ·{' '}
+                    {dateLabel(n.updated || n.created)}
+                  </small>
+                </button>
+              ))}
+            </div>
+            {!notes.length && (archive || noteSearch) && (
+              <p>No matching notes.</p>
+            )}
+          </div>
+        )}
         {page === 'brand' && (
           <div className="stack">
             <section className="panel">
@@ -1084,15 +1159,20 @@ export default function Home() {
           >
             <div className="modal-title">
               <h2>
-                {edit.title ||
-                  {
-                    referensi: 'Add reference',
-                    resep: 'Add recipe',
-                    roadmap: 'Add milestone',
-                    ide: 'Add decision',
-                    operations: 'Log entry',
-                    brand: 'Add asset',
-                  }[edit.kind]}
+                {edit.kind === 'notes'
+                  ? edit.author
+                    ? 'Edit note'
+                    : 'New note'
+                  : edit.title ||
+                    {
+                      referensi: 'Add reference',
+                      resep: 'Add recipe',
+                      roadmap: 'Add milestone',
+                      ide: 'Add decision',
+                      operations: 'Log entry',
+                      brand: 'Add asset',
+                      notes: 'New note',
+                    }[edit.kind]}
               </h2>
               <button
                 disabled={busy}
@@ -1125,24 +1205,26 @@ export default function Home() {
                   />
                 </label>
               )}
-              <label>
-                {edit.kind === 'resep'
-                  ? 'Recipe name'
-                  : edit.kind === 'referensi' &&
-                      edit.category !== 'Design' &&
-                      socialPlatform(edit.url)
-                    ? 'Title (optional)'
-                    : 'Title'}
-                <input
-                  required={
-                    edit.kind !== 'referensi' ||
-                    edit.category === 'Design' ||
-                    !socialPlatform(edit.url)
-                  }
-                  value={edit.title}
-                  onChange={(e) => patch({ title: e.target.value })}
-                />
-              </label>
+              {edit.kind !== 'notes' && (
+                <label>
+                  {edit.kind === 'resep'
+                    ? 'Recipe name'
+                    : edit.kind === 'referensi' &&
+                        edit.category !== 'Design' &&
+                        socialPlatform(edit.url)
+                      ? 'Title (optional)'
+                      : 'Title'}
+                  <input
+                    required={
+                      edit.kind !== 'referensi' ||
+                      edit.category === 'Design' ||
+                      !socialPlatform(edit.url)
+                    }
+                    value={edit.title}
+                    onChange={(e) => patch({ title: e.target.value })}
+                  />
+                </label>
+              )}
               {statuses[edit.kind] && (
                 <label>
                   Status
@@ -1271,13 +1353,54 @@ export default function Home() {
                   />
                 </label>
               )}
-              <label>
-                {edit.kind === 'roadmap' ? 'Description' : 'Notes'}
-                <textarea
-                  value={edit.note}
-                  onChange={(e) => patch({ note: e.target.value })}
-                />
-              </label>
+              {edit.kind === 'notes' ? (
+                <>
+                  <textarea
+                    className="freeNote"
+                    autoFocus
+                    aria-label="Note"
+                    placeholder="Write anything… The first line becomes the title."
+                    value={edit.note}
+                    onChange={(e) => patch({ note: e.target.value })}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault()
+                        e.currentTarget.form?.requestSubmit()
+                      }
+                    }}
+                  />
+                  <div className="tools">
+                    <label className="inline">
+                      <input
+                        type="checkbox"
+                        checked={!!edit.pinned}
+                        onChange={(e) => patch({ pinned: e.target.checked })}
+                      />
+                      Pin to top
+                    </label>
+                    {edit.author && (
+                      <label className="inline">
+                        <input
+                          type="checkbox"
+                          checked={edit.archived}
+                          onChange={(e) =>
+                            patch({ archived: e.target.checked })
+                          }
+                        />
+                        Archive
+                      </label>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <label>
+                  {edit.kind === 'roadmap' ? 'Description' : 'Notes'}
+                  <textarea
+                    value={edit.note}
+                    onChange={(e) => patch({ note: e.target.value })}
+                  />
+                </label>
+              )}
               {['referensi', 'brand', 'resep', 'roadmap'].includes(
                 edit.kind,
               ) && (
