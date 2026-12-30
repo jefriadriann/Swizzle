@@ -648,7 +648,7 @@ export default function Home() {
   const home = page === 'dashboard',
     finance = page === 'financial'
   return (
-    <div className={'shell ' + page}>
+    <div className={'shell ' + (page === 'brand' ? 'brand-kit' : page)}>
       <aside>
         {logo}{' '}
         <nav aria-label="Workspace">

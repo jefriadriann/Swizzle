@@ -1645,12 +1645,6 @@ h2 {
   max-width: 340px;
   margin-left: auto;
 }
-.bar span {
-  background: #e6dcff;
-  border-radius: 30px;
-  font-weight: bold;
-  padding: 8px 14px;
-}
 .panel,
 .card,
 .track-card,

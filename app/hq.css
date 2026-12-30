@@ -62,6 +62,7 @@ aside:after {
   pointer-events: none;
 }
 nav {
+  overflow-y: auto;
   gap: 5px;
 }
 nav button {
@@ -1752,7 +1753,7 @@ header p {
   .profiles > span:not(.current) {
     display: none;
   }
-  .brand .card img {
+  .brand-kit .card img {
     max-width: 100%;
   }
 }
