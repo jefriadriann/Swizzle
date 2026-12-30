@@ -102,3 +102,15 @@ export function forecast(a: Model, cart = 0, scenario = 1) {
     }
   })
 }
+
+export function laborChange(cart: number, cost: number, both: boolean): Model {
+  return both
+    ? { XC23: cost, XD23: cost }
+    : { [cart === 0 ? 'XC23' : 'XD23']: cost }
+}
+
+export function unitContribution(a: Model, col: string) {
+  return (
+    a[col + 7] * (1 - a.C35 - a.C36) - a[col + 8] - a[col + 9] - a[col + 10]
+  )
+}

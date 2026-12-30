@@ -42,4 +42,4 @@ Sign in with a separate Supabase Auth account per founder. A returning session s
 
 Activity history is stored with each item for new changes. Display names and timestamps in the feed are for collaboration, not a tamper-resistant audit log. Historical edits without a known editor remain unattributed. Task photos use the existing private bucket.
 
-Live assumptions affect the draft. Daily cups adjust demand per hour before ramps and capacity limits. Days open adjusts weekday and weekend opening rates using the selected calendar month. Labor is cart-specific and payment fees are shared. Save scenario before navigating away to retain a draft.
+Live assumptions affect the draft. Daily cups adjust demand per hour before ramps and capacity limits. Days open adjusts weekday and weekend opening rates using the selected calendar month. Live labor edits apply to both carts by default. Uncheck Apply to both carts to edit only the primary cart. Existing rates stay unchanged until edited. Unit economics and payment fees are shared across carts and scenarios. Save scenario before navigating away to retain a draft.

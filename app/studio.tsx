@@ -13,6 +13,9 @@ import { useState } from 'react'
 import { unzipSync, strFromU8 } from 'fflate'
 import {
   forecast,
+  laborChange,
+  unitContribution,
+  sizes,
   validate,
   groups,
   carts,
@@ -93,11 +96,13 @@ export function Studio({
   const data = book && !issue ? forecast(book.values, cart, scenario) : []
   const [tab, setTab] = useState(0),
     [month, setMonth] = useState(3),
+    [both, setBoth] = useState(true),
     [compare, setCompare] = useState(true)
   const a = book?.values || {},
     col = 'CDE'[scenario],
     selected = data[month],
     prev = data[month - 1]
+  const units = tab === 3 && !!book
   const other = selected ? forecast(a, 1 - cart, scenario) : []
   const series = compare ? [data, other] : [data]
   const horizon = Math.max(12, month),
@@ -152,8 +157,8 @@ export function Studio({
           min: 0,
           max: 250000,
           step: 1000,
-          set: (v: number) => change({ ['X' + 'CD'[cart] + 23]: v }),
-          tip: carts[cart] + ' · IDR',
+          set: (v: number) => change(laborChange(cart, v, both)),
+          tip: (both ? 'Selis + Facebook' : carts[cart]) + ' · IDR',
           disabled: false,
         },
         {
@@ -222,9 +227,9 @@ export function Studio({
         {['Overview', 'Assumptions', 'Forecast', 'Unit economics'].map(
           (name, i) => (
             <button
-              disabled={!selected && i !== 1}
+              disabled={!selected && i !== 1 && !(units && i === 3)}
               key={name}
-              aria-pressed={(selected ? tab : 1) === i}
+              aria-pressed={(selected || units ? tab : 1) === i}
               onClick={() => {
                 if (i === 1 && current && !draft)
                   setDraft(structuredClone(current))
@@ -290,7 +295,7 @@ export function Studio({
           </select>
         </div>
       )}
-      {(!selected || tab === 1) && (
+      {((!selected && !units) || tab === 1) && (
         <section className="panel">
           <div className="tools">
             <label>
@@ -675,37 +680,90 @@ export function Studio({
                 </small>
               </label>
             ))}
+            <div className="laborScope">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={both}
+                  disabled={busy}
+                  onChange={(e) => setBoth(e.target.checked)}
+                />{' '}
+                Apply to both carts
+              </label>
+              <small>
+                Labor edits affect{' '}
+                {both ? 'Selis and Facebook' : carts[cart] + ' only'}.
+              </small>
+              <small>
+                Selis {money(a.XC23)} · Facebook {money(a.XD23)}
+              </small>
+            </div>
           </section>
         </div>
       )}
-      {selected && tab === 3 && (
-        <div className="tiles">
-          {['C', 'D', 'E'].map((c, i) => (
-            <section className="panel" key={c}>
-              <h2>{['354', '473', '650'][i]} ml</h2>
-              {[
-                'Selling price',
-                'Ingredients',
-                'Cup',
-                'Other packaging',
-                'Contribution after fees',
-              ].map((v, j) => (
-                <div key={v} className="row">
-                  {v}
-                  <b>
-                    {money(
-                      j === 4
-                        ? a[c + 7] * (1 - a.C35 - a.C36) -
-                            a[c + 8] -
-                            a[c + 9] -
-                            a[c + 10]
-                        : a[c + (7 + j)],
-                    )}
-                  </b>
-                </div>
-              ))}
-            </section>
-          ))}
+      {units && (
+        <div className="stack">
+          <p>
+            Prices and costs per cup in IDR apply to both carts and all
+            scenarios. Save scenario to share changes.
+          </p>
+          <div className="tiles">
+            {sizes.map((size, i) => {
+              const col = 'CDE'[i]
+              const contribution = unitContribution(a, col)
+              const valid =
+                a[col + 7] > 0 && [8, 9, 10].every((row) => a[col + row] >= 0)
+              return (
+                <section key={size} className="panel units">
+                  <h2>{size}</h2>
+                  {[
+                    'Selling price',
+                    'Ingredients',
+                    'Cup',
+                    'Other packaging',
+                  ].map((label, j) => {
+                    const key = col + (7 + j),
+                      v = a[key],
+                      invalid = !Number.isFinite(v) || v < 0 || (!j && !v)
+                    return (
+                      <label key={key}>
+                        {label}
+                        <span>
+                          Rp
+                          <input
+                            type="number"
+                            required
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            aria-label={size + ' ' + label}
+                            aria-invalid={invalid}
+                            disabled={busy}
+                            value={Number.isFinite(v) ? v : ''}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) =>
+                              change({ [key]: e.target.valueAsNumber })
+                            }
+                          />
+                        </span>
+                      </label>
+                    )
+                  })}
+                  <div className="row">
+                    Contribution after fees
+                    <output aria-live="polite">
+                      {valid ? money(contribution) : '—'}
+                    </output>
+                  </div>
+                  {!valid && (
+                    <p role="alert">
+                      Enter a positive price and costs of zero or more.
+                    </p>
+                  )}
+                </section>
+              )
+            })}
+          </div>
         </div>
       )}
       {selected && tab === 2 && (
