@@ -1191,26 +1191,27 @@ export default function Home() {
                       {c}
                     </button>
                   ))}
-                  {activeItems
-                    .filter(
-                      (asset) =>
-                        asset.kind === 'brand' &&
-                        !asset.id.startsWith('brand-concept-'),
-                    )
-                    .map((asset) => (
-                      <div key={asset.id} className="row">
-                        <button onClick={() => open(asset)}>
-                          {asset.title}
-                        </button>
-                        <button
-                          disabled={busy}
-                          onClick={() => moveBrandAsset(asset)}
-                        >
-                          Delete asset
-                        </button>
-                      </div>
-                    ))}
                 </section>
+                <h2>Shared assets</h2>
+                <div className="tiles">
+                  {activeItems.filter((asset) => asset.kind === 'brand' && !asset.id.startsWith('brand-concept-')).map((asset) => (
+                    <article className="card brand-asset" key={asset.id}>
+                      <button className="brand-asset-preview" onClick={() => open(asset)} aria-label={'Open ' + asset.title}>
+                        {asset.photos?.[0] && pictures[asset.photos[0]] ? (
+                          <img src={pictures[asset.photos[0]]} alt={asset.title} />
+                        ) : (
+                          <span>{asset.photos?.length ? 'Loading image…' : 'No image'}</span>
+                        )}
+                      </button>
+                      <div className="card-copy">
+                        <h2>{asset.title}</h2>
+                        {asset.status && <p>{asset.status}</p>}
+                        <button onClick={() => open(asset)}>Edit</button>{' '}
+                        <button disabled={busy} onClick={() => moveBrandAsset(asset)}>Delete asset</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
                 <h2>Concept artwork · download originals</h2>
                 <div className="tiles">
                   {[
