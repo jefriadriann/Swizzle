@@ -496,6 +496,30 @@ export default function Home() {
     }
   }
   const [showBrandTrash, setShowBrandTrash] = useState(false)
+  const [downloadingPhoto, setDownloadingPhoto] = useState('')
+  async function downloadBrandPhoto(asset: Item, path: string, index: number) {
+    if (!db || downloadingPhoto) return
+    setDownloadingPhoto(path)
+    setError('')
+    try {
+      const { data, error } = await db.storage.from('swizzle').download(path)
+      if (error) throw error
+      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' } as Record<string, string>)[data.type] || 'bin'
+      const filename = (asset.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').trim() || 'swizzle-asset') + (asset.photos.length > 1 ? '-' + (index + 1) : '') + '.' + extension
+      const url = URL.createObjectURL(data)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setError('Download failed. Please try again.')
+    } finally {
+      setDownloadingPhoto('')
+    }
+  }
   const brandTrash = items.filter(
     (asset) => asset.kind === 'brand' && asset.deletedAt,
   )
@@ -1206,6 +1230,11 @@ export default function Home() {
                       <div className="card-copy">
                         <h2>{asset.title}</h2>
                         {asset.status && <p>{asset.status}</p>}
+                        {asset.photos?.map((path, index) => (
+                          <button key={path} disabled={!!downloadingPhoto} onClick={() => downloadBrandPhoto(asset, path, index)}>
+                            {downloadingPhoto === path ? 'Downloading…' : asset.photos.length > 1 ? 'Download image ' + (index + 1) : 'Download image'}
+                          </button>
+                        ))}{' '}
                         <button onClick={() => open(asset)}>Edit</button>{' '}
                         <button disabled={busy} onClick={() => moveBrandAsset(asset)}>Delete asset</button>
                       </div>
@@ -1239,6 +1268,7 @@ export default function Home() {
                           />
                           <div className="card-copy">{n} ↓</div>
                         </a>
+                        <a className="brand-download" download href={'/concepts/' + n + '.png'}>Download image</a>{' '}
                         <button
                           disabled={busy}
                           aria-label={'Delete artwork ' + n}
