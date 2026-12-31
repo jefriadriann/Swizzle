@@ -457,6 +457,48 @@ export default function Home() {
     if (error) setError('Check your email and password.')
     else window.location.reload()
   }
+  async function moveBrandAsset(asset: Item, restore = false) {
+    if (!db || !member || busy) return
+    if (
+      !restore &&
+      !window.confirm(
+        'Move “' + asset.title + '” to Brand Kit Trash for everyone?',
+      )
+    )
+      return
+    setBusy(true)
+    setError('')
+    try {
+      const deletedAt = restore ? '' : new Date().toISOString()
+      if (items.some((item) => item.id === asset.id)) {
+        await updateMilestone(asset, { deletedAt })
+      } else {
+        const entry = record(
+          { ...asset, deletedAt, author: member },
+          member,
+          'deleted',
+        )
+        const { error } = await db
+          .from('items')
+          .insert({ id: entry.id, data: entry })
+        if (error) throw error
+        setItems((previous) => [...previous, entry])
+      }
+      setBubble(restore ? 'Asset restored.' : 'Asset moved to Trash.')
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not update the asset. Refresh and try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const [showBrandTrash, setShowBrandTrash] = useState(false)
+  const brandTrash = items.filter(
+    (asset) => asset.kind === 'brand' && asset.deletedAt,
+  )
   const activeItems = items.filter((x) => !x.deletedAt)
   const milestones = activeItems
     .filter((x) => x.kind === 'roadmap')
@@ -1104,54 +1146,120 @@ export default function Home() {
         )}
         {page === 'brand' && (
           <div className="stack">
-            <section className="panel">
-              <h2>Manrope · Proposed visual identity</h2>
-              {['#143D29', '#D8FF52', '#FAFAF7'].map((c) => (
-                <button
-                  key={c}
-                  style={{
-                    background: c,
-                    color: c === '#143D29' ? 'white' : 'black',
-                  }}
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(c)
-                    setBubble('Color copied')
-                  }}
-                >
-                  {c}
-                </button>
-              ))}
-              {rows(
-                items.filter((x) => x.kind === 'brand'),
-                'Add an asset to start your shared collection.',
-              )}
-            </section>
-            <h2>Concept artwork · download originals</h2>
-            <div className="tiles">
-              {[
-                'strawban',
-                'mango-banana',
-                'choco-banana',
-                'matcha',
-                'mobile-cart',
-                'takeaway-cups',
-              ].map((n) => (
-                <a
-                  className="card"
-                  key={n}
-                  download
-                  href={'/concepts/' + n + '.png'}
-                >
-                  <Image
-                    width={512}
-                    height={512}
-                    alt={n}
-                    src={'/concepts/' + n + '.png'}
-                  />
-                  <div className="card-copy">{n} ↓</div>
-                </a>
-              ))}
+            <div className="tools">
+              <button
+                aria-pressed={showBrandTrash}
+                onClick={() => setShowBrandTrash(!showBrandTrash)}
+              >
+                {showBrandTrash
+                  ? 'Back to Brand Kit'
+                  : 'Trash (' + brandTrash.length + ')'}
+              </button>
             </div>
+            {showBrandTrash ? (
+              <section className="panel taskTrash">
+                <h2>Deleted assets</h2>
+                {brandTrash.length === 0 && <p>Trash is empty.</p>}
+                {brandTrash.map((asset) => (
+                  <div key={asset.id} className="row">
+                    <strong>{asset.title}</strong>
+                    <button
+                      disabled={busy}
+                      onClick={() => moveBrandAsset(asset, true)}
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))}
+              </section>
+            ) : (
+              <>
+                <section className="panel">
+                  <h2>Manrope · Proposed visual identity</h2>
+                  {['#143D29', '#D8FF52', '#FAFAF7'].map((c) => (
+                    <button
+                      key={c}
+                      style={{
+                        background: c,
+                        color: c === '#143D29' ? 'white' : 'black',
+                      }}
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(c)
+                        setBubble('Color copied')
+                      }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                  {activeItems
+                    .filter(
+                      (asset) =>
+                        asset.kind === 'brand' &&
+                        !asset.id.startsWith('brand-concept-'),
+                    )
+                    .map((asset) => (
+                      <div key={asset.id} className="row">
+                        <button onClick={() => open(asset)}>
+                          {asset.title}
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => moveBrandAsset(asset)}
+                        >
+                          Delete asset
+                        </button>
+                      </div>
+                    ))}
+                </section>
+                <h2>Concept artwork · download originals</h2>
+                <div className="tiles">
+                  {[
+                    'strawban',
+                    'mango-banana',
+                    'choco-banana',
+                    'matcha',
+                    'mobile-cart',
+                    'takeaway-cups',
+                  ]
+                    .filter(
+                      (name) =>
+                        !brandTrash.some(
+                          (asset) => asset.id === 'brand-concept-' + name,
+                        ),
+                    )
+                    .map((n) => (
+                      <div className="card" key={n}>
+                        <a download href={'/concepts/' + n + '.png'}>
+                          <Image
+                            width={512}
+                            height={512}
+                            alt={n}
+                            src={'/concepts/' + n + '.png'}
+                          />
+                          <div className="card-copy">{n} ↓</div>
+                        </a>
+                        <button
+                          disabled={busy}
+                          aria-label={'Delete artwork ' + n}
+                          onClick={() =>
+                            moveBrandAsset(
+                              items.find(
+                                (asset) => asset.id === 'brand-concept-' + n,
+                              ) ?? {
+                                ...blank('brand'),
+                                id: 'brand-concept-' + n,
+                                title: n,
+                              },
+                            )
+                          }
+                        >
+                          Delete artwork
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </>
+            )}
           </div>
         )}
       </main>
